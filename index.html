@@ -4,6 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SHELL CONTRACT — 산탄 계약</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0a0405">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="산탄 계약">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Nanum+Gothic+Coding:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -1535,6 +1543,7 @@ const Sound = (() => {
 
   renderItems('player', []); renderItems('dealer', []);
   setTimeout(() => $('#nameInput').focus(), 300);
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 </script>
 </body>

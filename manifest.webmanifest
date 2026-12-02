@@ -1,0 +1,16 @@
+{
+  "name": "SHELL CONTRACT — 산탄 계약",
+  "short_name": "산탄 계약",
+  "description": "1인칭 공포 심리전 산탄 룰렛 — 딜러 또는 친구와 1:1",
+  "lang": "ko",
+  "start_url": "/",
+  "scope": "/",
+  "display": "fullscreen",
+  "background_color": "#050304",
+  "theme_color": "#0a0405",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

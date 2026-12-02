@@ -22,6 +22,11 @@ const app = express();
 // 폴더 없이 파일만 두는 구조: 필요한 두 파일만 내보낸다 (server.js 등은 공개하지 않음)
 app.get('/', (_q, r) => r.sendFile(path.join(__dirname, 'index.html')));
 app.get('/engine.js', (_q, r) => r.sendFile(path.join(__dirname, 'engine.js')));
+// 앱 설치(PWA)용 파일
+for (const f of ['manifest.webmanifest', 'sw.js', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'favicon-32.png']){
+  app.get('/' + f, (_q, r) => r.sendFile(path.join(__dirname, f)));
+}
+app.get('/favicon.ico', (_q, r) => r.sendFile(path.join(__dirname, 'favicon-32.png')));
 app.get('/healthz', (_q, r) => r.send('ok'));
 const server = http.createServer(app);
 const io = new Server(server, { maxHttpBufferSize:1e4 });
