@@ -85,8 +85,8 @@ button{font-family:inherit;cursor:pointer}
   background:linear-gradient(90deg,rgba(0,0,0,.4),transparent 40%,rgba(255,255,255,.22) 55%,rgba(0,0,0,.35)),var(--c);box-shadow:0 2px 3px rgba(0,0,0,.7)}
 .tshell::after{content:"";position:absolute;left:-1px;right:-1px;bottom:0;height:28%;border-radius:2px;background:linear-gradient(90deg,#6b4c1a,#e5bf68 50%,#6b4c1a)}
 .tshell.live,.shell.live{--c:var(--live)}.tshell.blank,.shell.blank{--c:var(--blank)}
-#spentRow{position:absolute;left:73%;top:calc(var(--u)*17);width:calc(var(--u)*16);display:flex;flex-wrap:wrap;gap:calc(var(--u)*.5)}
-#spentRow .tshell{position:relative;margin:0;transform:rotate(90deg) scale(.8)}
+#spentRow{position:absolute;left:50%;top:calc(var(--u)*21);width:calc(var(--u)*44);transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:calc(var(--u)*1.1)}
+#spentRow .tshell{position:relative;margin:0;transform:none}
 .shell{display:inline-block;width:10px;height:26px;border-radius:4px 4px 2px 2px;position:relative;background:linear-gradient(90deg,rgba(0,0,0,.35),transparent 40%,rgba(255,255,255,.2) 55%,rgba(0,0,0,.3)),var(--c);box-shadow:0 2px 3px rgba(0,0,0,.6)}
 .shell::after{content:"";position:absolute;left:-1px;right:-1px;bottom:0;height:30%;border-radius:1px;background:linear-gradient(90deg,#6b4c1a,#e0b860 50%,#6b4c1a)}
 .flyShell{position:fixed;z-index:40;pointer-events:none;left:0;top:0}
@@ -161,14 +161,15 @@ button{font-family:inherit;cursor:pointer}
 .status span{border:1px solid rgba(200,60,60,.4);padding:1px 6px;border-radius:2px;background:rgba(60,0,0,.45)}
 
 /* ================= HUD (하단) ================= */
-#hud{position:relative;z-index:20;display:grid;grid-template-columns:minmax(150px,1fr) auto minmax(190px,1fr);align-items:center;gap:14px;
+#hud{position:relative;z-index:20;display:grid;grid-template-columns:minmax(150px,1fr) minmax(190px,1fr);align-items:center;gap:14px;
   padding:10px clamp(10px,2vw,22px) max(10px,env(safe-area-inset-bottom));background:linear-gradient(#0d0707,#050303);border-top:1px solid rgba(120,30,30,.45);
   box-shadow:0 -12px 30px rgba(0,0,0,.8)}
 #hud.active{box-shadow:0 -12px 30px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,60,60,.45)}
 #pStats{display:flex;flex-direction:column;gap:5px}
-#pItems{display:grid;grid-template-columns:repeat(8,52px);gap:6px}
-.slot{width:52px;height:52px;border:1px dashed rgba(140,110,90,.25);border-radius:3px;background:rgba(10,6,6,.6);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px;color:var(--ink);position:relative}
-.slot.filled{border:1px solid rgba(190,150,110,.45);background:linear-gradient(#1c1312,#0d0808)}
+#pItems{position:absolute;left:50%;bottom:64px;z-index:5;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;width:min(92%,500px);
+  transform:translateX(-50%) perspective(700px) rotateX(16deg);transform-origin:50% 100%;filter:drop-shadow(0 8px 10px rgba(0,0,0,.7))}
+.slot{aspect-ratio:1;border:1px dashed rgba(170,140,110,.28);border-radius:4px;background:rgba(10,6,6,.45);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px;color:var(--ink);position:relative}
+.slot.filled{border:1px solid rgba(210,170,120,.6);background:linear-gradient(#2a1d1a,#110a09);box-shadow:inset 0 1px 0 rgba(255,220,180,.12)}
 .slot svg{width:58%;height:58%;stroke:#e0c9aa;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .slot .in{font-size:10px;color:#b8a48c;line-height:1;margin-top:2px;white-space:nowrap}
 .slot .k{position:absolute;left:3px;top:2px;font-size:9px;color:#6d6056}
@@ -188,8 +189,7 @@ button.slot:not(.filled){cursor:default}
   #hud{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 10px;padding-top:8px}
   #pStats{grid-row:1;grid-column:1}
   #actions{grid-row:1;grid-column:2;width:100%}
-  #pItems{grid-row:2;grid-column:1/-1;grid-template-columns:repeat(8,minmax(0,1fr));justify-self:stretch}
-  .slot{width:auto;height:auto;aspect-ratio:1}
+  #pItems{bottom:86px;width:94%}
   .shoot{min-height:44px;font-size:15px}
   .nm{font-size:14px}
   #hint{display:none}
@@ -350,6 +350,7 @@ kbd{border:1px solid #555;border-radius:3px;padding:0 4px;font-size:12px;backgro
       </div></div>
       <div class="dhand" id="handL"></div>
       <div class="dhand" id="handR"></div>
+      <div id="pItems" aria-label="내 아이템"></div>
       <div id="dGun"></div>
       <div id="dProp">
         <div class="prop" id="dCan"></div>
@@ -386,7 +387,6 @@ kbd{border:1px solid #555;border-radius:3px;padding:0 4px;font-size:12px;backgro
       <div class="defib" id="defib-player"><span class="lbl">CHARGES</span><div class="hp" id="hp-player"></div></div>
       <div class="status" id="st-player"></div>
     </div>
-    <div id="pItems" aria-label="내 아이템"></div>
     <div id="actions">
       <button class="shoot" id="btnShootDealer" disabled>딜러를 쏜다 ▲</button>
       <button class="shoot self" id="btnShootSelf" disabled>나를 쏜다 ▼</button>
