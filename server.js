@@ -15,7 +15,9 @@ const { MPEngine, MPBot } = require('./engine.js');
 const PORT = process.env.PORT || 3000;
 const MAX_PLAYERS = 4;
 const ALPH = 'abcdefghjkmnpqrstuvwxyz23456789';
-const TAKEOVER_MS = 45 * 1000;
+const TAKEOVER_MS = +process.env.TAKEOVER_MS || 45 * 1000;
+const LOBBY_DROP_MS = 30 * 1000;   // 로비에서 30초 넘게 끊긴 사람은 자리에서 뺀다
+const PUBLIC = 'pub';              // 빠른 매칭: 코드 없이 모두가 들어오는 공개 방 하나
 const IDLE_EMPTY_MS = 10 * 60 * 1000;
 const IDLE_MAX_MS = 3 * 60 * 60 * 1000;
 
@@ -40,7 +42,7 @@ const humans = room => room.seats.filter(s => !s.bot);
 
 function sendLobby(room){
   const players = room.seats.map(s => ({ name:s.name, bot:s.bot, online:s.bot || !!s.sid }));
-  room.seats.forEach((s, i) => { if (s.sid) io.to(s.sid).emit('lobby', { code:room.code, players, you:i, host:i === 0, started:!!room.state }); });
+  room.seats.forEach((s, i) => { if (s.sid) io.to(s.sid).emit('lobby', { code:room.code, isPublic:room.code === PUBLIC, players, you:i, host:i === 0, started:!!room.state }); });
 }
 function publish(room, events){
   room.touched = Date.now();
@@ -67,6 +69,7 @@ function botDelay(events){
 function scheduleBot(room, events){
   clearTimeout(room.botT);
   const s = room.state; if (!s || s.phase !== 'playing') return;
+  if (!room.seats.some(x => x.sid)) return; // 아무도 접속해 있지 않으면 봇도 멈춘다 (돌아오면 재개)
   const i = Number(String(s.turn).slice(1)), seat = room.seats[i];
   if (!seat) return;
   if (seat.bot){
@@ -80,14 +83,25 @@ function scheduleBot(room, events){
     room.botT = setTimeout(() => takeover(room, i), TAKEOVER_MS);
   }
 }
-function takeover(room, i){
+function takeover(room, i, forever){
   const seat = room.seats[i]; if (!seat || seat.bot || seat.sid) return;
-  seat.bot = true; seat.token = null; seat.name = seat.name + '(봇)';
+  seat.bot = true; seat.takenOver = !forever; seat.origName = seat.name; seat.name = seat.name + '(봇)';
+  if (forever) seat.token = null;
   if (room.state){ const p = room.state.players[i]; p.bot = true; p.name = seat.name.slice(0, 13); }
   sendLobby(room);
-  if (!humans(room).length){ rooms.delete(room.code); clearTimeout(room.botT); return; }
+  if (!room.seats.some(s => !s.bot || s.takenOver)){ rooms.delete(room.code); clearTimeout(room.botT); return; }
   room.seats.forEach(s => { if (s.sid) io.to(s.sid).emit('sync', { view:MPEngine.viewFor(room.state, seatId(room.seats.indexOf(s))) }); });
   scheduleBot(room, []);
+}
+
+/** 로비에서 자리 빼기 — 0번(방장)이 빠지면 다음 사람이 방장이 된다 */
+function dropSeat(room, seat){
+  const k = room.seats.indexOf(seat); if (k < 0) return;
+  room.seats.splice(k, 1);
+  if (!humans(room).length){ rooms.delete(room.code); return; }
+  while (room.seats[0] && room.seats[0].bot) room.seats.push(room.seats.shift()); // 방장은 사람이 맡는다
+  room.seats.forEach((s, i) => { if (s.sid) io.to(s.sid).emit('room', { code:room.code, token:s.token, seat:i }); });
+  sendLobby(room);
 }
 
 io.on('connection', sock => {
@@ -101,10 +115,11 @@ io.on('connection', sock => {
     const seat = room.seats[i];
     seat.sid = null; room.touched = Date.now();
     if (!room.state){
-      if (explicit){ room.seats.splice(i, 1); if (!humans(room).length) rooms.delete(room.code); }
-      sendLobby(room); return;
+      if (explicit) dropSeat(room, seat);
+      else { sendLobby(room); setTimeout(() => { if (!seat.sid && !room.state) dropSeat(room, seat); }, LOBBY_DROP_MS); }
+      return;
     }
-    if (explicit) takeover(room, i);
+    if (explicit) takeover(room, i, true);
     else { sendLobby(room); if (room.state.turn === seatId(i)) scheduleBot(room, []); }
   }
   function attach(room, i){
@@ -119,21 +134,41 @@ io.on('connection', sock => {
     const room = { code, seats:[{ sid:null, name:clean(d && d.name), token:newToken(), bot:false }], state:null, touched:Date.now(), botT:0 };
     rooms.set(code, room); attach(room, 0);
   });
-  sock.on('join', d => {
-    const code = String(d && d.code || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-    const room = rooms.get(code);
-    if (!room) return sock.emit('err', { msg:'그런 방은 없다. 코드를 확인하라.', lobby:true });
+  sock.on('quick', d => {
+    let room = rooms.get(PUBLIC);
+    if (room && room.state) return sock.emit('err', { msg:'빠른 매칭 방은 지금 게임 중이다 (' + humans(room).length + '명). 끝나면 다시 눌러라.', lobby:true });
+    if (!room){ // 아무도 없으면 새로 열고, 처음 들어온 사람이 방장
+      detach(true);
+      room = { code:PUBLIC, seats:[{ sid:null, name:clean(d && d.name), token:newToken(), bot:false }], state:null, touched:Date.now(), botT:0 };
+      rooms.set(PUBLIC, room); return attach(room, 0);
+    }
+    joinRoom(room, d);
+  });
+  function joinRoom(room, d){
     if (room.state) return sock.emit('err', { msg:'이미 게임이 시작된 방이다.', lobby:true });
     if (room.seats.length >= MAX_PLAYERS) return sock.emit('err', { msg:'자리가 다 찼다 (최대 4명).', lobby:true });
     if (my && my.room === room) return;
     detach(true);
     room.seats.push({ sid:null, name:clean(d && d.name), token:newToken(), bot:false });
     attach(room, room.seats.length - 1);
+  }
+  sock.on('join', d => {
+    const code = String(d && d.code || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const room = rooms.get(code);
+    if (!room) return sock.emit('err', { msg:'그런 방은 없다. 코드를 확인하라.', lobby:true });
+    return joinRoom(room, d);
   });
   sock.on('rejoin', d => {
     const room = rooms.get(String(d && d.code || ''));
     const i = room ? room.seats.findIndex(s => s.token && s.token === (d && d.token)) : -1;
     if (i < 0) return sock.emit('gone', {});
+    const seat = room.seats[i];
+    if (seat.bot && seat.takenOver){ // 봇이 대신 두던 자리를 되찾는다
+      seat.bot = false; seat.takenOver = false; seat.name = seat.origName || seat.name.replace(/\(봇\)$/, '');
+      if (room.state){ const pl = room.state.players[i]; pl.bot = false; pl.name = seat.name; }
+      if (room.state) room.seats.forEach((s, k) => { if (s.sid && k !== i) io.to(s.sid).emit('sync', { view:MPEngine.viewFor(room.state, seatId(k)) }); });
+    }
+    if (my && my.room !== room) detach(false);
     attach(room, i);
     if (room.state){ sock.emit('sync', { view:MPEngine.viewFor(room.state, seatId(i)) }); scheduleBot(room, []); }
   });

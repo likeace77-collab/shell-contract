@@ -22,6 +22,7 @@
    LAYOUT: 위 = 1인칭 무대(#view), 아래 = 겹치지 않는 HUD(체력·아이템·사격). */
 :root{color-scheme:dark;--blood:#b3121b;--hot:#ff3b3b;--live:#c8202a;--blank:#3c66a8;--ink:#ddd3c4;--muted:#8a7f74;--line:rgba(180,40,40,.38)}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{margin:0;height:100%;background:#030203;color:var(--ink);overflow:hidden;font-family:"Nanum Gothic Coding","Courier New",monospace;-webkit-tap-highlight-color:transparent}
 button{font-family:inherit;cursor:pointer}
 #app{position:fixed;inset:0;display:flex;flex-direction:column}
@@ -498,10 +499,12 @@ kbd{border:1px solid #555;border-radius:3px;padding:0 4px;font-size:12px;backgro
       <div id="signScrawl"></div>
     </form>
     <div id="netBox">
+      <button class="btn netBtn" id="btnResume" type="button" hidden>이어하기 · 혼자 하던 판</button>
       <button class="btn netBtn" id="btnOnline" type="button" disabled>온라인 대전 · 2~4인</button>
       <div id="onlineNote">온라인 연결 확인 중…</div>
       <div id="lobby" hidden>
         <div id="lobbyJoin">
+          <div class="lobRow"><button class="btn" id="btnQuick" type="button" style="flex:1">빠른 매칭 · 코드 없이 바로</button></div>
           <div class="lobRow"><button class="btn" id="btnHost" type="button">방 만들기</button></div>
           <div class="lobRow"><input id="codeInput" maxlength="6" placeholder="방 코드" autocomplete="off" spellcheck="false" aria-label="방 코드"><button class="btn" id="btnJoin" type="button">참가</button></div>
         </div>
@@ -769,7 +772,13 @@ const Sound = (() => {
   /* 화면이 그리는 '내 시점' 상태. 솔로/호스트는 엔진에서 바로 계산, 게스트는 호스트가 보낸 view(좌석 반전)를 쓴다 */
   let localView = null;
   const LV = () => localView || GameEngine.viewFor(gameState, 'player');
-  let MODE = 'solo'; // solo | host | guest
+  let MODE = 'solo'; // solo | host | guest | mp
+  /* 껐다 켜도 이어지도록 폰(브라우저)에 저장: 온라인 자리(sc.net), 혼자 하던 판(sc.solo) */
+  const Store = {
+    get(k){ try { return JSON.parse(localStorage.getItem(k)); } catch (e){ return null; } },
+    set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch (e){} },
+    del(k){ try { localStorage.removeItem(k); } catch (e){} }
+  };
   let playerName = 'PLAYER';
   const eventQueue = [];
   let pumping = false, dealerPending = false, session = 0;
@@ -822,6 +831,10 @@ const Sound = (() => {
   /** 엔진 결과 반영: 내 화면엔 'player' 시점 이벤트, 호스트면 게스트에게 'dealer' 시점 이벤트를 보낸다 */
   function commit(res){
     gameState = res.state;
+    if (MODE === 'solo'){
+      if (['playing', 'roundOver', 'down'].includes(gameState.phase)) Store.set('sc.solo', { state:gameState, name:playerName });
+      else Store.del('sc.solo');
+    }
     for (const e of res.events) eventQueue.push(GameEngine.filterEvent(e, 'player'));
     if (MODE === 'host') Net.broadcast(res.events);
     pump();
@@ -1448,8 +1461,8 @@ const Sound = (() => {
       say('계약이 시작된다…');
     }
     function renderLobby(d){
-      $('#lobbyRoom').hidden = false; $('#lobbyJoin').hidden = true;
-      $('#codeShow').textContent = d.code.toUpperCase();
+      $('#lobby').hidden = false; $('#lobbyRoom').hidden = false; $('#lobbyJoin').hidden = true;
+      $('#codeShow').textContent = d.isPublic ? '빠른 매칭 (공개)' : d.code.toUpperCase();
       const ul = $('#lobbyList'); ul.innerHTML = '';
       d.players.forEach((p, i) => {
         const li = document.createElement('li');
@@ -1469,10 +1482,16 @@ const Sound = (() => {
       $('#onlineNote').textContent = ok ? '2~4명 멀티 (원작 멀티 규칙). 방을 만들거나 코드로 들어가라.' : '온라인 서버에 연결되지 않은 화면이다. 혼자 하기만 가능하다.';
       if (!ok) return;
       sock = window.io({ autoConnect:false, transports:['websocket', 'polling'] });
+      const saved = Store.get('sc.net');
+      if (saved && saved.code && saved.token){ // 껐다 켰을 때: 원래 자리로 자동 복귀
+        code = saved.code; token = saved.token; if (saved.name) playerName = saved.name;
+        $('#nameInput').value = playerName; $('#lobby').hidden = false; status('하던 방으로 돌아가는 중…');
+        setTimeout(() => sock.connect(), 0);
+      }
       sock.on('connect', () => { if (code && token) sock.emit('rejoin', { code, token }); });
       sock.on('disconnect', () => { if (inGame) toast('서버 연결이 끊겼다. 재접속 중…'); });
       sock.on('connect_error', () => status('서버에 연결할 수 없다. 잠시 후 다시 (무료 서버는 깨어나는 데 30초쯤 걸린다).'));
-      sock.on('room', d => { code = d.code; token = d.token; });
+      sock.on('room', d => { code = d.code; token = d.token; Store.set('sc.net', { code, token, name:playerName }); });
       sock.on('lobby', d => { host = !!d.host; if (!inGame) renderLobby(d); else if (MODE === 'mp' && !pumping) render(); });
       sock.on('ev', d => {
         if (!inGame) enterGame();
@@ -1491,7 +1510,7 @@ const Sound = (() => {
         const msg = String(d && d.msg || '거부됨').slice(0, 80);
         if (d && d.lobby) status(msg); else { toast(msg); Sound.deny(); updateControls(); }
       });
-      sock.on('gone', () => { if (inGame) showLost('방이 사라졌다', '서버에서 방이 정리되었다.', '타이틀로', api.quitToTitle); else status('방을 찾을 수 없다.'); code = token = ''; });
+      sock.on('gone', () => { Store.del('sc.net'); if (inGame) showLost('방이 사라졌다', '서버에서 방이 정리되었다.', '타이틀로', api.quitToTitle); else status('방을 찾을 수 없다.'); code = token = ''; });
     };
     const ensure = () => { if (!sock.connected){ status('서버에 연결 중…'); sock.connect(); } };
     api.host = () => { if (!sock) return; api.leave(); ensure(); sock.emit('create', { name:playerName }); };
@@ -1502,6 +1521,7 @@ const Sound = (() => {
       api.leave(); ensure(); status('방에 들어가는 중…');
       sock.emit('join', { code:c, name:playerName });
     };
+    api.quick = () => { if (!sock) return; api.leave(); ensure(); status('빠른 매칭 방을 찾는 중…'); sock.emit('quick', { name:playerName }); };
     api.addBot = () => sock && sock.emit('addBot');
     api.removeBot = () => sock && sock.emit('removeBot');
     api.start = () => sock && sock.emit('start');
@@ -1518,6 +1538,7 @@ const Sound = (() => {
     };
     api.leave = () => {
       if (sock && code) sock.emit('leave');
+      Store.del('sc.net');
       code = token = ''; inGame = false; host = false; api.pending = false; clearTimeout(pendT);
       $('#codeShow').textContent = ''; $('#lobbyRoom').hidden = true; $('#lobbyJoin').hidden = false;
       $('#app').classList.remove('mp'); MP.reset();
@@ -1549,6 +1570,19 @@ const Sound = (() => {
   $('#btnRemoveBot').addEventListener('click', () => Net.removeBot());
   $('#btnStart').addEventListener('click', () => { Sound.init(); Net.start(); });
   $('#btnHost').addEventListener('click', () => { Sound.init(); takeName(); Net.host(); });
+  $('#btnQuick').addEventListener('click', () => { Sound.init(); takeName(); Net.quick(); });
+  /* 혼자 하던 판 이어하기 */
+  if (Store.get('sc.solo')) $('#btnResume').hidden = false;
+  $('#btnResume').addEventListener('click', () => {
+    const sv = Store.get('sc.solo'); if (!sv || !sv.state){ $('#btnResume').hidden = true; return; }
+    Sound.init(); if (MODE !== 'solo') Net.leave();
+    MODE = 'solo'; resetLocal(); $('#app').classList.remove('mp');
+    gameState = sv.state; playerName = sv.name || playerName;
+    closeTitle(); render();
+    if (gameState.phase === 'roundOver') showEnd('win', 'ROUND ' + ['', 'I', 'II', 'III'][gameState.round] + ' 생존', '딜러가 다시 숨을 쉰다. 계약은 끝나지 않았다.', '다음 라운드로', () => dispatchAction({ type:'NEXT_ROUND' }));
+    else if (gameState.phase === 'down') showEnd('lose', '심장이 멈췄다', '제세동기가 당신을 억지로 깨운다. 계약은 처음부터 다시 시작된다.', '다시 테이블로', () => dispatchAction({ type:'REVIVE' }));
+    else scheduleDealer();
+  });
   $('#btnJoin').addEventListener('click', () => { Sound.init(); takeName(); Net.join($('#codeInput').value); });
   $('#codeInput').addEventListener('keydown', ev => { if (ev.key === 'Enter'){ ev.preventDefault(); $('#btnJoin').click(); } });
   Net.init();
