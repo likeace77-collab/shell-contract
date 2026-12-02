@@ -300,4 +300,239 @@ const DealerAI = {
   }
 };
 /*ENGINE-END*/
-if (typeof module !== 'undefined' && module.exports) module.exports = { GameEngine, DealerAI };
+
+/* ==========================================================================
+ * MPEngine — 원작 멀티플레이 규칙 (2~4인, 서버 권위)
+ * --------------------------------------------------------------------------
+ *  - 좌석 id: 's0'..'s3' (테이블 시계 방향 순서 = order)
+ *  - 라운드마다 체력 2~6 랜덤(전원 동일), 기본 3라운드, 라운드는 마지막 생존자가 승리
+ *  - 아이템: 돋보기·맥주·담배·핸드쏘·인버터·아드레날린·대포폰 + 멀티 전용 재머·리모컨
+ *    (수갑·상한 약은 멀티에 없음). 슬롯 8칸.
+ *  - 재머: 지정한 상대의 다음 차례를 건너뜀, 재장전되면 풀림 / 리모컨: 턴 방향 반전
+ *  - 대포폰: 남은 탄 3발 이상일 때만, 약실 다음부터의 무작위 한 발을 알려줌
+ *  - 아드레날린: 다른 사람(죽은 사람 포함)의 아이템 하나를 빼앗아 즉시 사용, 아드레날린은 못 뺏음
+ *  - 죽은 사람은 그 라운드 동안 차례가 없고 아이템을 받지 않는다(가진 아이템은 남음)
+ * ========================================================================== */
+const MPEngine = (() => {
+  const MAX_SLOTS = 8, ROUNDS = 3;
+  const ITEM_IDS = ['magnifier','beer','cigarette','saw','inverter','adrenaline','phone','jammer','remote'];
+  const ITEMS = {
+    magnifier: { name:'돋보기',   desc:'약실의 다음 한 발을 확인한다.' },
+    beer:      { name:'맥주',     desc:'다음 탄 1발을 배출하고 무엇이었는지 공개한다.' },
+    cigarette: { name:'담배',     desc:'체력을 1 회복한다. (최대치 초과 불가)' },
+    saw:       { name:'핸드쏘',   desc:'이번 발사의 실탄 피해를 2로 만든다.' },
+    inverter:  { name:'인버터',   desc:'약실의 탄을 실탄↔공포탄으로 뒤집는다.' },
+    adrenaline:{ name:'아드레날린', desc:'다른 사람의 아이템 하나를 빼앗아 즉시 쓴다. (아드레날린은 못 뺏음)' },
+    phone:     { name:'대포폰',   desc:'앞으로 나올 탄 중 무작위 한 발의 순번과 종류를 알려준다. (남은 탄 3발 이상)' },
+    jammer:    { name:'재머',     desc:'지정한 상대의 다음 차례를 건너뛰게 한다. (재장전 시 해제)' },
+    remote:    { name:'리모컨',   desc:'턴이 도는 방향을 반대로 바꾼다.' }
+  };
+  function rand(s){ s.rng = (s.rng + 0x6D2B79F5) | 0; let t = s.rng; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+  const randInt = (s, a, b) => a + Math.floor(rand(s) * (b - a + 1));
+  const P = (s, id) => s.players.find(p => p.id === id);
+  const alive = s => s.players.filter(p => p.alive);
+
+  function createState({ seed, names = [], bots = [] } = {}){
+    const sd = (seed == null ? (Date.now() ^ (Math.random() * 1e9)) : seed) >>> 0;
+    const players = names.slice(0, 4).map((n, i) => ({ id:'s' + i, name:String(n || ('P' + (i + 1))).slice(0, 10), bot:!!bots[i], hp:0, items:[], saw:false, jammed:false, alive:true, wins:0 }));
+    return { v:1, mode:'mp', seed:sd, rng:sd | 0, phase:'idle', round:0, rounds:ROUNDS, maxHp:0, dir:1, turn:null, shells:[], loadInfo:{ live:0, blank:0 }, loadNo:0, spent:[], knowledge:{}, players, lastWinner:null };
+  }
+  /** dir 방향으로 다음 살아 있는 좌석 */
+  function nextAlive(s, fromId){
+    const n = s.players.length; let i = s.players.findIndex(p => p.id === fromId);
+    for (let k = 0; k < n; k++){ i = (i + s.dir + n) % n; if (s.players[i].alive) return s.players[i].id; }
+    return fromId;
+  }
+  function shiftKnowledge(s){
+    for (const id in s.knowledge) s.knowledge[id] = s.knowledge[id].map(k => ({ i:k.i - 1, t:k.t })).filter(k => k.i >= 0);
+  }
+  function know(s, id, i, t){ const a = (s.knowledge[id] = (s.knowledge[id] || []).filter(k => k.i !== i)); a.push({ i, t }); }
+
+  function newLoad(s, ev){
+    const total = randInt(s, 2, 8);
+    let live = Math.max(1, Math.min(total - 1, Math.round(total / 2 + (rand(s) - .5) * 2)));
+    const shells = Array(live).fill('live').concat(Array(total - live).fill('blank'));
+    for (let i = shells.length - 1; i > 0; i--){ const j = Math.floor(rand(s) * (i + 1)); [shells[i], shells[j]] = [shells[j], shells[i]]; }
+    s.shells = shells; s.loadInfo = { live, blank:total - live }; s.spent = []; s.loadNo++; s.knowledge = {};
+    for (const p of s.players){ p.saw = false; p.jammed = false; } // 재머는 재장전 시 해제
+    ev.push({ t:'load', live, blank:total - live, loadNo:s.loadNo });
+    const n = randInt(s, 1, 4);
+    for (const p of alive(s)){
+      const added = []; let dropped = 0;
+      for (let i = 0; i < n; i++){ const it = ITEM_IDS[Math.floor(rand(s) * ITEM_IDS.length)]; if (p.items.length < MAX_SLOTS){ p.items.push(it); added.push(it); } else dropped++; }
+      ev.push({ t:'items', who:p.id, added, dropped, items:[...p.items] });
+    }
+  }
+  function startRound(s, ev, r){
+    s.round = r; s.maxHp = randInt(s, 2, 6); s.phase = 'playing'; s.dir = 1;
+    for (const p of s.players){ p.hp = s.maxHp; p.items = []; p.alive = true; p.saw = false; p.jammed = false; }
+    ev.push({ t:'roundStart', round:r, hp:s.maxHp });
+    newLoad(s, ev);
+    s.turn = s.players[(r - 1) % s.players.length].id; // 라운드마다 선공 좌석을 한 칸씩 돌림
+    ev.push({ t:'turn', who:s.turn, dir:s.dir });
+  }
+  function endCheck(s, ev){
+    const al = alive(s);
+    if (al.length > 1) return false;
+    const w = al[0] || s.players[0]; w.wins++; s.lastWinner = w.id;
+    const wins = Object.fromEntries(s.players.map(p => [p.id, p.wins]));
+    if (s.round >= s.rounds){
+      const best = Math.max(...s.players.map(p => p.wins));
+      const top = s.players.filter(p => p.wins === best);
+      const champ = top.length === 1 ? top[0] : w; // 동률이면 마지막 라운드 승자
+      s.phase = 'matchOver'; ev.push({ t:'matchOver', winner:champ.id, roundWinner:w.id, wins });
+    } else { s.phase = 'roundOver'; ev.push({ t:'roundEnd', winner:w.id, round:s.round, wins }); }
+    return true;
+  }
+  /** 차례 넘기기: 재머에 걸린 사람은 한 번 건너뛴다 */
+  function advance(s, ev, fromId, keep){
+    let next = keep ? fromId : nextAlive(s, fromId);
+    let guard = 0;
+    while (!keep && guard++ < 8){
+      const p = P(s, next);
+      if (!p.jammed || next === fromId) break;
+      p.jammed = false; ev.push({ t:'skip', who:next }); next = nextAlive(s, next);
+    }
+    if (!s.shells.length) newLoad(s, ev);
+    s.turn = next; ev.push({ t:'turn', who:next, dir:s.dir });
+  }
+
+  /** 아이템 효과(아드레날린으로 뺏은 아이템도 여기로). 성공 시 null, 실패 시 오류 문자열 */
+  function effect(s, ev, actor, item, prm, base){
+    const me = P(s, actor);
+    switch (item){
+      case 'magnifier': know(s, actor, 0, s.shells[0]); ev.push({ ...base, reveal:s.shells[0], privateTo:actor }); return null;
+      case 'beer': {
+        const ej = s.shells.shift(); s.spent.push(ej); shiftKnowledge(s);
+        ev.push({ ...base, ejected:ej, shellsLeft:s.shells.length });
+        if (!s.shells.length){ newLoad(s, ev); ev.push({ t:'turn', who:actor, dir:s.dir }); }
+        return null;
+      }
+      case 'cigarette': { const b = me.hp; me.hp = Math.min(s.maxHp, me.hp + 1); ev.push({ ...base, healed:me.hp - b, hp:me.hp }); return null; }
+      case 'saw': if (me.saw) return '총열은 이미 잘려 있다.'; me.saw = true; ev.push(base); return null;
+      case 'inverter': {
+        s.shells[0] = s.shells[0] === 'live' ? 'blank' : 'live';
+        for (const id in s.knowledge) s.knowledge[id] = s.knowledge[id].map(k => k.i === 0 ? { i:0, t:s.shells[0] } : k);
+        ev.push(base); return null;
+      }
+      case 'phone': {
+        if (s.shells.length < 3) return '남은 탄이 3발 미만이라 대포폰이 통하지 않는다.';
+        const i = randInt(s, 1, s.shells.length - 1); know(s, actor, i, s.shells[i]);
+        ev.push({ ...base, pos:i + 1, reveal:s.shells[i], privateTo:actor }); return null;
+      }
+      case 'jammer': {
+        const t = prm && P(s, prm.target);
+        if (!t || t.id === actor || !t.alive) return '재머를 걸 상대를 골라라.';
+        if (t.jammed) return '그 상대는 이미 재머에 걸려 있다.';
+        t.jammed = true; ev.push({ ...base, target:t.id }); return null;
+      }
+      case 'remote': {
+        if (alive(s).length < 3) return '두 명만 남아서 방향을 바꿔도 소용없다.';
+        s.dir *= -1; ev.push({ ...base, dir:s.dir }); return null;
+      }
+    }
+    return '알 수 없는 아이템.';
+  }
+
+  function apply(prev, a){
+    const s = JSON.parse(JSON.stringify(prev)); const ev = [];
+    const fail = error => ({ ok:false, error, state:prev, events:[] });
+    if (!a || typeof a.type !== 'string') return fail('잘못된 액션.');
+    const turnCheck = () => {
+      if (s.phase !== 'playing') return '지금은 행동할 수 없다.';
+      if (s.turn !== a.actor) return '아직 당신의 차례가 아니다.';
+      if (!s.shells.length) return '총이 비어 있다.';
+      return null;
+    };
+    switch (a.type){
+      case 'START_GAME': if (s.phase !== 'idle' || s.players.length < 2) return fail('시작할 수 없다.'); startRound(s, ev, 1); break;
+      case 'NEXT_ROUND': if (s.phase !== 'roundOver') return fail('라운드가 끝나지 않았다.'); startRound(s, ev, s.round + 1); break;
+      case 'REMATCH': if (s.phase !== 'matchOver') return fail('대결이 끝나지 않았다.'); for (const p of s.players) p.wins = 0; startRound(s, ev, 1); break;
+      case 'SHOOT': {
+        const e = turnCheck(); if (e) return fail(e);
+        const me = P(s, a.actor), tg = P(s, a.target);
+        if (!tg || !tg.alive) return fail('살아 있는 대상을 골라라.');
+        const shell = s.shells.shift(); s.spent.push(shell); shiftKnowledge(s);
+        const sawed = me.saw; me.saw = false;
+        let damage = 0;
+        if (shell === 'live'){ damage = sawed ? 2 : 1; tg.hp = Math.max(0, tg.hp - damage); }
+        const self = tg.id === me.id, extraTurn = self && shell === 'blank';
+        ev.push({ t:'shoot', actor:me.id, target:tg.id, self, shell, damage, sawed, hp:tg.hp, extraTurn, shellsLeft:s.shells.length });
+        if (tg.hp <= 0){ tg.alive = false; tg.jammed = false; ev.push({ t:'death', who:tg.id }); }
+        if (endCheck(s, ev)) break;
+        advance(s, ev, me.id, extraTurn && me.alive);
+        break;
+      }
+      case 'USE_ITEM': {
+        const e = turnCheck(); if (e) return fail(e);
+        const me = P(s, a.actor), idx = a.index | 0, item = me.items[idx];
+        if (!item) return fail('그 칸엔 아무것도 없다.');
+        if (item === 'adrenaline'){
+          const st = a.steal || {}, from = P(s, st.from);
+          if (!from || from.id === me.id) return fail('아이템을 빼앗을 사람을 골라라.');
+          const sIdx = st.index | 0, stolen = from.items[sIdx];
+          if (!stolen) return fail('그 사람에게 그 아이템이 없다.');
+          if (stolen === 'adrenaline') return fail('아드레날린은 빼앗을 수 없다.');
+          const trial = JSON.parse(JSON.stringify(s)); // 효과가 불가능하면 아드레날린도 소모하지 않는다
+          const tme = P(trial, me.id); tme.items.splice(idx, 1); P(trial, from.id).items.splice(sIdx, 1);
+          const tev = [{ t:'steal', actor:me.id, from:from.id, item:stolen, index:sIdx, items:[...tme.items], fromItems:[...P(trial, from.id).items] }];
+          const err = effect(trial, tev, me.id, stolen, st, { t:'item', actor:me.id, item:stolen, stolen:true, items:[...tme.items] });
+          if (err) return fail(err);
+          return { ok:true, state:trial, events:tev };
+        }
+        const base = { t:'item', actor:me.id, item, index:idx, items:me.items.filter((_, i) => i !== idx) };
+        const trial = JSON.parse(JSON.stringify(s)); P(trial, me.id).items.splice(idx, 1);
+        const err = effect(trial, ev, me.id, item, a, base);
+        if (err) return fail(err);
+        return { ok:true, state:trial, events:ev };
+      }
+      default: return fail('알 수 없는 액션.');
+    }
+    return { ok:true, state:s, events:ev };
+  }
+
+  function viewFor(s, viewer){
+    return {
+      mode:'mp', me:viewer, phase:s.phase, round:s.round, rounds:s.rounds, maxHp:s.maxHp, dir:s.dir, turn:s.turn, loadNo:s.loadNo, seed:s.seed,
+      shellsLeft:s.shells.length, loadInfo:{ ...s.loadInfo }, spent:[...s.spent],
+      known:(s.knowledge[viewer] || []).map(k => ({ ...k })),
+      players:JSON.parse(JSON.stringify(s.players))
+    };
+  }
+  function filterEvent(e, viewer){
+    if (e.privateTo && e.privateTo !== viewer){ const c = { ...e }; delete c.reveal; delete c.pos; return c; }
+    return e;
+  }
+  return { ITEMS, ITEM_IDS, MAX_SLOTS, createState, apply, viewFor, filterEvent, nextAlive };
+})();
+
+/* 멀티 봇 — 공개 정보(viewFor)만 보고 판단 */
+const MPBot = {
+  decide(v, rnd = Math.random){
+    const me = v.players.find(p => p.id === v.me);
+    const opps = v.players.filter(p => p.alive && p.id !== me.id);
+    const n = v.shellsLeft, liveLeft = v.loadInfo.live - v.spent.filter(x => x === 'live').length;
+    const k0 = v.known.find(k => k.i === 0);
+    let known = k0 ? k0.t : liveLeft <= 0 ? 'blank' : liveLeft >= n ? 'live' : null;
+    const p = known === 'live' ? 1 : known === 'blank' ? 0 : liveLeft / n;
+    const idx = k => me.items.indexOf(k);
+    const use = (k, extra) => ({ type:'USE_ITEM', actor:me.id, index:idx(k), ...(extra || {}) });
+    const weakest = opps.slice().sort((a, b) => a.hp - b.hp || b.items.length - a.items.length)[0];
+    const shoot = t => ({ type:'SHOOT', actor:me.id, target:t });
+    if (idx('cigarette') >= 0 && me.hp < v.maxHp) return use('cigarette');
+    if (!known && idx('magnifier') >= 0) return use('magnifier');
+    if (known === 'blank' && idx('inverter') >= 0) return use('inverter');
+    if (p === 0) return shoot(me.id);
+    if (!known && n >= 3 && idx('phone') >= 0) return use('phone');
+    if (p < 1 && p <= .5 && n >= 2 && idx('beer') >= 0) return use('beer');
+    if (p >= .5){
+      const free = opps.filter(o => !o.jammed);
+      if (idx('jammer') >= 0 && free.length > 1){ const t = free.find(o => o.id !== weakest.id) || free[0]; return use('jammer', { target:t.id }); }
+      if (idx('saw') >= 0 && !me.saw && (p === 1 || (p >= .66 && weakest.hp <= 2))) return use('saw');
+      if (p > .5 || rnd() < .5) return shoot(weakest.id);
+    }
+    return shoot(me.id);
+  }
+};
+
+if (typeof module !== 'undefined' && module.exports) module.exports = { GameEngine, DealerAI, MPEngine, MPBot };
