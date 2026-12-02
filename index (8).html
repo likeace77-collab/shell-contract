@@ -1,0 +1,1541 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SHELL CONTRACT — 산탄 계약</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Nanum+Gothic+Coding:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 낮고 서늘한 목소리. 계약서와 처형실.
+   IDEA: 1인칭으로 앉은 철제 테이블. 맞은편 어둠 속 딜러와 테이블 위 산탄총 한 자루.
+   PICTURE: 붉은 전등 아래 원근이 걸린 철판 테이블, 떠 있는 창백한 손, 내 손에 들린 총.
+   COLOUR and TYPE: 거의 검정 + 핏빛 #b3121b + 차가운 청회색 그림자. Special Elite + Nanum Gothic Coding.
+   LAYOUT: 위 = 1인칭 무대(#view), 아래 = 겹치지 않는 HUD(체력·아이템·사격). */
+:root{color-scheme:dark;--blood:#b3121b;--hot:#ff3b3b;--live:#c8202a;--blank:#3c66a8;--ink:#ddd3c4;--muted:#8a7f74;--line:rgba(180,40,40,.38)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#030203;color:var(--ink);overflow:hidden;font-family:"Nanum Gothic Coding","Courier New",monospace;-webkit-tap-highlight-color:transparent}
+button{font-family:inherit;cursor:pointer}
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+
+/* ================= VIEW (1인칭 무대) ================= */
+#view{position:relative;flex:1;overflow:hidden;--u:8px;--oy:0px;
+  background:radial-gradient(ellipse 50% 40% at 50% 30%,rgba(120,14,18,.35),transparent 70%),
+    radial-gradient(ellipse 60% 70% at 0% 60%,rgba(20,40,62,.35),transparent 70%),
+    radial-gradient(ellipse 60% 70% at 100% 40%,rgba(14,30,48,.32),transparent 70%),
+    repeating-linear-gradient(90deg,rgba(255,255,255,.014) 0 2px,transparent 2px calc(var(--u)*14)),
+    linear-gradient(#0a0506,#050304 60%,#020202)}
+#view.shake{animation:shake .5s cubic-bezier(.36,.07,.19,.97)}
+#view.shake2{animation:shake2 .85s cubic-bezier(.36,.07,.19,.97)}
+@keyframes shake{10%,90%{transform:translate(-3px,1px)}20%,80%{transform:translate(6px,-3px)}30%,50%,70%{transform:translate(-11px,4px)}40%,60%{transform:translate(11px,-5px)}}
+@keyframes shake2{10%{transform:translate(-18px,8px) rotate(-1.2deg)}20%{transform:translate(20px,-10px) rotate(1deg)}30%{transform:translate(-20px,5px)}40%{transform:translate(16px,-12px) rotate(-1deg)}50%{transform:translate(-12px,9px)}65%{transform:translate(9px,-4px)}80%{transform:translate(-5px,2px)}}
+#lamp{position:absolute;left:50%;top:-4px;transform-origin:50% 0;animation:sway 7s ease-in-out infinite;z-index:3}
+#lamp .cord{width:2px;height:calc(var(--oy) + var(--u)*3);margin:0 auto;background:#1c1c1c}
+#lamp .shade{width:calc(var(--u)*8);height:calc(var(--u)*2.4);margin:0 auto;background:linear-gradient(#2c2c2c,#0b0b0b);clip-path:polygon(25% 0,75% 0,100% 100%,0 100%)}
+#lamp .bulb{width:calc(var(--u)*2);height:calc(var(--u)*1.2);margin:-1px auto 0;border-radius:0 0 50% 50%;background:#ff6a4a;box-shadow:0 0 30px 12px rgba(255,60,40,.55)}
+#lamp.off .bulb{background:#2a100c;box-shadow:none}
+@keyframes sway{0%,100%{transform:translateX(-50%) rotate(-1.6deg)}50%{transform:translateX(-50%) rotate(1.6deg)}}
+#cone{position:absolute;left:50%;top:0;width:calc(var(--u)*130);height:calc(var(--oy) + var(--u)*60);transform:translateX(-50%);z-index:2;pointer-events:none;
+  clip-path:polygon(46% 0,54% 0,100% 100%,0 100%);background:linear-gradient(rgba(255,70,50,.16),rgba(150,20,20,.05) 70%,transparent);mix-blend-mode:screen;animation:breathe 5s ease-in-out infinite}
+@keyframes breathe{50%{opacity:.7}}
+#cam{position:absolute;inset:0;transform-origin:50% calc(var(--oy) + var(--u)*18)}
+
+/* dealer */
+#dealer{position:absolute;left:50%;top:calc(var(--oy) + var(--u)*1.5);width:calc(var(--u)*40);transform:translateX(-50%);z-index:1}
+#dealer svg{display:block;width:100%;overflow:visible;animation:loom 5.5s ease-in-out infinite;transform-origin:50% 80%}
+@keyframes loom{50%{transform:translateY(1.5%) scale(1.012) rotate(.4deg)}}
+#dealer .eyes{transition:filter .6s}
+#dealer.watch .eyes{filter:brightness(1.6) drop-shadow(0 0 6px #bfe8ff)}
+#dealer .eyeL,#dealer .eyeR{transform-box:fill-box;transform-origin:center;animation:blink 6s infinite}
+@keyframes blink{0%,92%,100%{transform:scaleY(1)}94%{transform:scaleY(.1)}}
+#dealer .grin{opacity:0;transition:opacity .4s}
+#dealer.grinning .grin{opacity:1}#dealer.grinning .mouth{opacity:0}
+.dhand{position:absolute;top:calc(var(--oy) + var(--u)*21);width:calc(var(--u)*11);z-index:4}
+.dhand svg{display:block;width:100%;overflow:visible;animation:hover 4.5s ease-in-out infinite}
+#handR svg{animation-delay:-2.2s}
+#handL{left:calc(50% - var(--u)*24)}#handR{left:calc(50% + var(--u)*13)}#handR .hs{transform:scaleX(-1);transform-origin:50% 50%}
+@keyframes hover{50%{transform:translateY(-6%) rotate(-2deg)}}
+.dhand .cuffRing,.wrists .cuffRing{display:none}
+.dhand.cuffed .cuffRing,.wrists.cuffed .cuffRing{display:inline}
+.dhand.rattle svg{animation:rattle .12s 8}
+@keyframes rattle{50%{transform:translate(3px,-2px) rotate(3deg)}}
+
+/* table (CSS 3D) */
+#tableWrap{position:absolute;left:50%;top:calc(var(--oy) + var(--u)*32);width:calc(var(--u)*300);margin-left:calc(var(--u)*-150);height:calc(var(--u)*200);
+  perspective:calc(var(--u)*60);perspective-origin:50% calc(var(--u)*-25);z-index:3;pointer-events:none}
+#tableTop{position:absolute;left:50%;top:0;width:calc(var(--u)*120);margin-left:calc(var(--u)*-60);height:calc(var(--u)*100);transform-origin:50% 0;transform:rotateX(70deg);transform-style:preserve-3d;
+  background:radial-gradient(ellipse 40% 22% at 50% 16%,rgba(255,90,60,.2),transparent 70%),
+    radial-gradient(circle at 22% 30%,rgba(80,6,10,.45) 0 1.5%,transparent 4%),
+    radial-gradient(circle at 70% 9%,rgba(80,6,10,.35) 0 1%,transparent 3%),
+    repeating-linear-gradient(90deg,rgba(255,255,255,.03) 0 1px,transparent 1px 7px),
+    repeating-linear-gradient(0deg,rgba(0,0,0,.25) 0 2px,transparent 2px 19px),
+    linear-gradient(90deg,#16181b,#2a2c30 30%,#2e3034 50%,#27292d 70%,#141518);
+  border-top:calc(var(--u)*.9) solid #3c3f44;box-shadow:0 calc(var(--u)*-1) calc(var(--u)*3) rgba(0,0,0,.9)}
+#tableTop::before{content:"";position:absolute;inset:0;background:radial-gradient(circle,#55585e 0 22%,transparent 26%) 0 0/calc(var(--u)*6) calc(var(--u)*6);
+  -webkit-mask:linear-gradient(#000 0 calc(var(--u)*1.2),transparent 0);mask:linear-gradient(#000 0 calc(var(--u)*1.2),transparent 0);opacity:.6}
+#dItems{position:absolute;left:50%;top:calc(var(--u)*1.4);transform:translateX(-50%);display:grid;grid-template-columns:repeat(8,calc(var(--u)*5));gap:calc(var(--u)*.6)}
+.titem{width:calc(var(--u)*5);height:calc(var(--u)*5);border-radius:3px;background:linear-gradient(#1d1413,#0c0808);border:1px solid rgba(190,150,110,.28);display:flex;align-items:center;justify-content:center}
+.titem.empty{background:transparent;border:1px dashed rgba(140,110,90,.16)}
+.titem svg{width:70%;height:70%;stroke:#d7c1a3;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.titem.new{animation:tdrop .45s cubic-bezier(.2,1.5,.4,1)}
+@keyframes tdrop{0%{transform:translateZ(calc(var(--u)*8));opacity:0}}
+#tGun{position:absolute;left:50%;top:calc(var(--u)*15);width:calc(var(--u)*40);transform:translate(-50%,-50%)}
+#lineup{position:absolute;inset:0}
+.tshell{position:absolute;width:calc(var(--u)*1.7);height:calc(var(--u)*4.6);margin-left:calc(var(--u)*-.85);border-radius:calc(var(--u)*.6) calc(var(--u)*.6) 2px 2px;
+  background:linear-gradient(90deg,rgba(0,0,0,.4),transparent 40%,rgba(255,255,255,.22) 55%,rgba(0,0,0,.35)),var(--c);box-shadow:0 2px 3px rgba(0,0,0,.7)}
+.tshell::after{content:"";position:absolute;left:-1px;right:-1px;bottom:0;height:28%;border-radius:2px;background:linear-gradient(90deg,#6b4c1a,#e5bf68 50%,#6b4c1a)}
+.tshell.live,.shell.live{--c:var(--live)}.tshell.blank,.shell.blank{--c:var(--blank)}
+#spentRow{position:absolute;left:73%;top:calc(var(--u)*17);width:calc(var(--u)*16);display:flex;flex-wrap:wrap;gap:calc(var(--u)*.5)}
+#spentRow .tshell{position:relative;margin:0;transform:rotate(90deg) scale(.8)}
+.shell{display:inline-block;width:10px;height:26px;border-radius:4px 4px 2px 2px;position:relative;background:linear-gradient(90deg,rgba(0,0,0,.35),transparent 40%,rgba(255,255,255,.2) 55%,rgba(0,0,0,.3)),var(--c);box-shadow:0 2px 3px rgba(0,0,0,.6)}
+.shell::after{content:"";position:absolute;left:-1px;right:-1px;bottom:0;height:30%;border-radius:1px;background:linear-gradient(90deg,#6b4c1a,#e0b860 50%,#6b4c1a)}
+.flyShell{position:fixed;z-index:40;pointer-events:none;left:0;top:0}
+
+/* side-view gun (table / dealer / closeup) */
+.gunSide{display:block;width:100%;height:auto;overflow:visible}
+.gunSide .cutEdge,.gunSide.sawed .tip{display:none}.gunSide.sawed .cutEdge{display:inline}
+.gunSide .pump{transition:transform .2s}.gunSide.sawed .pump{transform:translateX(-46px)}
+.gunSide.racking .pump{animation:rack .5s}.gunSide.sawed.racking .pump{animation:rack2 .5s}
+@keyframes rack{35%{transform:translateX(-32px)}}@keyframes rack2{35%{transform:translateX(-78px)}}
+.mf{opacity:0;pointer-events:none}
+.gunSide .mfS,.gunSide.sawed .mfL,#fpGun .mfS,#fpGun.sawed .mfL{display:none}
+.gunSide.sawed .mfS,#fpGun.sawed .mfS{display:inline}
+.fire .mf{animation:mf .2s ease-out}
+@keyframes mf{0%{opacity:1}100%{opacity:0}}
+.gunSide .portCover{transition:transform .5s cubic-bezier(.6,0,.3,1)}
+.gunSide.open .portCover{transform:translateX(-30px)}
+.gunSide .dh{display:none}#dGun .gunSide .dh{display:inline}
+
+#dGun{position:absolute;left:50%;top:calc(var(--oy) + var(--u)*34.5);width:calc(var(--u)*46);transform:translate(-50%,-50%);opacity:0;z-index:6;pointer-events:none}
+#dProp{position:absolute;inset:0;z-index:7;pointer-events:none}
+#fp{position:absolute;inset:0;z-index:8;pointer-events:none}
+#fpGun{position:absolute;left:50%;top:calc(var(--oy) + var(--u)*13);width:calc(var(--u)*50);transform:translate(-50%,120vh)}
+#fpGun svg{display:block;width:100%;overflow:visible}
+#fpGun .cutTop,#fpGun.sawed .fptip{display:none}#fpGun.sawed .cutTop{display:inline}
+#fpGun.aim svg,#muzzle.aim svg,#dGun.aim svg{animation:tremble .11s infinite}
+@keyframes tremble{50%{transform:translate(.7px,-.7px)}}
+#muzzle{position:absolute;left:50%;top:calc(var(--oy) + var(--u)*36);width:calc(var(--u)*26);transform:translate(-50%,-50%) scale(.2);opacity:0}
+#muzzle svg{display:block;width:100%;overflow:visible}
+#muzzle .sawRing{display:none}#muzzle.sawed .sawRing{display:inline}
+.prop{position:absolute;opacity:0}
+.prop svg{display:block;width:100%;overflow:visible}
+#pCan{left:62%;bottom:0;width:calc(var(--u)*11)}
+#pCig{left:36%;bottom:0;width:calc(var(--u)*22)}
+#pCuffs{left:50%;top:50%;width:calc(var(--u)*16)}
+#pWrists{left:50%;bottom:0;width:calc(var(--u)*56)}
+#dCan{left:calc(50% + var(--u)*14);top:calc(var(--oy) + var(--u)*24);width:calc(var(--u)*6)}
+#dCig{left:calc(50% + var(--u)*1);top:calc(var(--oy) + var(--u)*26.5);width:calc(var(--u)*10)}
+#dLens{left:calc(50% - var(--u)*6);top:calc(var(--oy) + var(--u)*33);width:calc(var(--u)*9)}
+.ember{transition:filter .3s}
+.smoke{position:absolute;width:calc(var(--u)*5);height:calc(var(--u)*5);border-radius:50%;background:radial-gradient(circle,rgba(200,195,190,.45),transparent 70%);filter:blur(3px);pointer-events:none;z-index:9}
+.spark{position:fixed;width:4px;height:4px;border-radius:50%;background:#ffd27a;box-shadow:0 0 8px #ff8a2a;z-index:61;pointer-events:none}
+
+/* view HUD */
+#dealerHud{position:absolute;left:12px;top:10px;z-index:12;display:flex;flex-direction:column;gap:5px}
+#topBtns{position:absolute;right:10px;top:10px;z-index:12;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+#loadInfo{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:12;font-size:13px;color:#a8988a;text-align:center;white-space:nowrap;
+  background:rgba(0,0,0,.45);padding:4px 10px;border-radius:2px}
+#loadInfo .l{color:#ff5a5a}#loadInfo .b{color:#7fa6e6}
+#subtitle{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:12;width:min(92%,640px);text-align:center;min-height:24px;
+  font-family:"Special Elite","Nanum Gothic Coding",monospace;font-size:clamp(15px,2.3vw,19px);color:#efe2cf;text-shadow:0 0 12px #000,0 0 4px #000}
+#subtitle.in{animation:subIn .5s ease-out}
+@keyframes subIn{0%{opacity:0;letter-spacing:.18em;filter:blur(3px)}}
+#bigCount{position:absolute;left:50%;top:calc(var(--oy) + var(--u)*8);transform:translateX(-50%);z-index:12;font-size:clamp(20px,4vw,32px);font-weight:700;text-align:center;
+  text-shadow:0 0 16px #000;opacity:0;transition:opacity .4s;pointer-events:none;white-space:nowrap}
+#bigCount.show{opacity:1}#bigCount .live{color:#ff4a4a}#bigCount .blank{color:#7fa6e6}
+#bigCount small{display:block;font-size:13px;font-weight:400;color:#a89a8c}
+
+.btn{background:rgba(20,10,10,.82);color:var(--ink);border:1px solid var(--line);padding:8px 12px;min-height:38px;border-radius:2px;font-size:14px}
+.btn:hover{border-color:var(--hot);color:#fff;background:rgba(60,10,12,.9)}
+.btn:focus-visible,.shoot:focus-visible,.slot:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+.nm{font-family:"Special Elite",monospace;font-size:17px;letter-spacing:.12em;color:#e6d9c6}
+.defib{display:inline-flex;align-items:center;gap:8px;background:#020705;border:2px solid #1d2a22;border-radius:4px;padding:5px 9px;box-shadow:inset 0 0 14px rgba(40,255,120,.08);width:max-content;max-width:100%}
+.defib .lbl{font-size:11px;color:#4f8c63;letter-spacing:.1em}
+.defib.cut{border-color:#4a1a1a}.defib.cut .lbl{color:#a04040}
+.hp{display:flex;gap:4px;flex-wrap:wrap}
+.bolt{width:13px;height:21px;background:#2a0a0c;clip-path:polygon(55% 0,10% 58%,45% 58%,30% 100%,90% 38%,54% 38%,75% 0)}
+.bolt.on{background:var(--hot);filter:drop-shadow(0 0 4px #ff2020)}
+.bolt.lost{animation:lose .8s}@keyframes lose{0%{background:#fff;transform:scale(1.6)}100%{background:#2a0a0c}}
+.bolt.gain{animation:gain .8s}@keyframes gain{0%{background:#7fffb0;transform:scale(1.7)}}
+.status{min-height:18px;font-size:12px;color:#d08080;display:flex;gap:6px;flex-wrap:wrap}
+.status span{border:1px solid rgba(200,60,60,.4);padding:1px 6px;border-radius:2px;background:rgba(60,0,0,.45)}
+
+/* ================= HUD (하단) ================= */
+#hud{position:relative;z-index:20;display:grid;grid-template-columns:minmax(150px,1fr) auto minmax(190px,1fr);align-items:center;gap:14px;
+  padding:10px clamp(10px,2vw,22px) max(10px,env(safe-area-inset-bottom));background:linear-gradient(#0d0707,#050303);border-top:1px solid rgba(120,30,30,.45);
+  box-shadow:0 -12px 30px rgba(0,0,0,.8)}
+#hud.active{box-shadow:0 -12px 30px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,60,60,.45)}
+#pStats{display:flex;flex-direction:column;gap:5px}
+#pItems{display:grid;grid-template-columns:repeat(8,52px);gap:6px}
+.slot{width:52px;height:52px;border:1px dashed rgba(140,110,90,.25);border-radius:3px;background:rgba(10,6,6,.6);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px;color:var(--ink);position:relative}
+.slot.filled{border:1px solid rgba(190,150,110,.45);background:linear-gradient(#1c1312,#0d0808)}
+.slot svg{width:58%;height:58%;stroke:#e0c9aa;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.slot .in{font-size:10px;color:#b8a48c;line-height:1;margin-top:2px;white-space:nowrap}
+.slot .k{position:absolute;left:3px;top:2px;font-size:9px;color:#6d6056}
+button.slot.filled:hover{border-color:var(--hot);background:linear-gradient(#3a1414,#140808)}
+#pItems.locked button.slot{opacity:.5;cursor:not-allowed}
+button.slot:not(.filled){cursor:default}
+.slot.new{animation:drop .5s cubic-bezier(.2,1.6,.4,1)}@keyframes drop{0%{transform:translateY(-30px) scale(.6);opacity:0}}
+#actions{display:flex;flex-direction:column;gap:7px;justify-self:end;width:min(100%,250px)}
+.shoot{min-height:46px;font-size:16px;font-weight:700;border:1px solid #6a1a1a;color:#f3e6d6;border-radius:2px;background:linear-gradient(#3a0c0e,#1a0506);box-shadow:inset 0 1px 0 rgba(255,150,150,.12)}
+.shoot:hover:not(:disabled){background:linear-gradient(#5e1216,#260708);border-color:var(--hot);box-shadow:0 0 18px rgba(255,40,40,.35)}
+.shoot.self{background:linear-gradient(#14202e,#080c12);border-color:#25405e}
+.shoot.self:hover:not(:disabled){background:linear-gradient(#1d3450,#0b121c);border-color:#5d8fd0}
+.shoot:disabled{opacity:.33;cursor:not-allowed}
+#hint{font-size:12px;color:#93857a;min-height:16px;text-align:center;line-height:1.3}
+
+@media (max-width:820px){
+  #hud{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 10px;padding-top:8px}
+  #pStats{grid-row:1;grid-column:1}
+  #actions{grid-row:1;grid-column:2;width:100%}
+  #pItems{grid-row:2;grid-column:1/-1;grid-template-columns:repeat(8,minmax(0,1fr));justify-self:stretch}
+  .slot{width:auto;height:auto;aspect-ratio:1}
+  .shoot{min-height:44px;font-size:15px}
+  .nm{font-size:14px}
+  #hint{display:none}
+}
+@media (max-width:560px){
+  #topBtns .btn{padding:6px 8px;min-height:34px;font-size:12px}
+  #loadInfo{top:auto;bottom:44px;font-size:12px}
+  #dealerHud .nm{font-size:13px}
+  .slot .in{font-size:9px}
+}
+
+/* ================= FX (fixed) ================= */
+.fx{position:fixed;inset:0;pointer-events:none}
+#shade{z-index:50;background:#000;opacity:0}
+#scan{z-index:51;background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px);opacity:.5}
+#vignette{z-index:52;background:radial-gradient(ellipse 75% 70% at 50% 45%,transparent 45%,rgba(0,0,0,.6) 76%,rgba(0,0,0,.95) 100%)}
+#hbVig{z-index:53;opacity:0;transition:opacity .5s;box-shadow:inset 0 0 18vmin 8vmin rgba(160,0,12,.75)}
+#hbVig.on{opacity:1;animation:hbeat .85s ease-in-out infinite}
+@keyframes hbeat{0%,100%{box-shadow:inset 0 0 16vmin 6vmin rgba(160,0,12,.55)}12%{box-shadow:inset 0 0 30vmin 16vmin rgba(190,0,15,.9)}28%{box-shadow:inset 0 0 18vmin 8vmin rgba(160,0,12,.6)}40%{box-shadow:inset 0 0 26vmin 13vmin rgba(185,0,15,.85)}}
+#lowHp{z-index:52;opacity:0;transition:opacity .6s;background:radial-gradient(ellipse 70% 65% at 50% 50%,transparent 50%,rgba(150,0,10,.5) 100%)}
+#haze{z-index:54;opacity:0;background:radial-gradient(ellipse at 50% 70%,rgba(200,195,190,.35),rgba(120,120,120,.12) 60%,transparent);transition:opacity 1.2s}
+#grain{z-index:55;width:100%;height:100%;opacity:.12;mix-blend-mode:overlay;image-rendering:pixelated}
+#crack{z-index:56;opacity:0;width:100%;height:100%}
+#crack.on{opacity:1}
+#crack path{stroke:rgba(255,235,235,.85);stroke-width:2;fill:none;stroke-dasharray:900;stroke-dashoffset:900}
+#crack.on path{animation:crk .18s ease-out forwards}
+@keyframes crk{to{stroke-dashoffset:0}}
+#dark{z-index:57;background:#000;opacity:0;transition:opacity .3s}
+#flash{z-index:58;opacity:0}
+#flash.go{animation:flashA .8s ease-out}@keyframes flashA{0%{opacity:.95}15%{opacity:.7}100%{opacity:0}}
+#app.blast{filter:brightness(2.4) contrast(1.6) sepia(1) hue-rotate(-25deg) saturate(3)}
+#app.ghost{filter:blur(1.6px) saturate(.4) brightness(.8);transition:filter 1.1s ease-out}
+
+/* closeup (돋보기/핸드쏘) */
+#closeup{position:fixed;inset:0;z-index:45;display:none;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(40,6,8,.86),rgba(0,0,0,.96) 70%)}
+#closeup.show{display:flex}
+#cuSvg{width:min(94vw,980px);height:auto;max-height:70vh;overflow:visible}
+#cuSvg .saw,#cuSvg .lens{display:none}
+#closeup.saw #cuSvg .saw,#closeup.mag #cuSvg .lens{display:inline}
+#cuSvg .sawStroke{animation:sawing .26s ease-in-out infinite}
+@keyframes sawing{50%{transform:translateX(-26px)}}
+#cuCaption{position:absolute;left:50%;bottom:12%;transform:translateX(-50%);font-family:"Special Elite",monospace;font-size:clamp(20px,4vw,34px);text-align:center;width:90%}
+#cuCaption.live{color:#ff4a4a}#cuCaption.blank{color:#7fa6e6}
+
+/* overlays */
+.overlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:70;padding:16px}
+.overlay.show{display:flex}
+#banner{pointer-events:none;flex-direction:column;text-align:center;background:radial-gradient(ellipse at center,rgba(0,0,0,.78),transparent 70%)}
+#banner h2{font-family:"Special Elite",monospace;font-weight:400;font-size:clamp(40px,10vw,92px);margin:0;letter-spacing:.15em;color:#f2e4d0;
+  text-shadow:0 0 30px rgba(220,20,30,.8),3px 0 0 rgba(255,0,40,.5),-3px 0 0 rgba(40,120,255,.35);animation:bannerIn 1.2s ease-out}
+#banner p{margin:6px 0 0;font-size:15px;color:#c9b6a0;max-width:520px}
+@keyframes bannerIn{0%{opacity:0;transform:scale(1.4);filter:blur(10px)}30%{opacity:1}40%{opacity:.3}50%{opacity:1}}
+#title,#endScreen,#modal,#netLost{z-index:80;background:radial-gradient(ellipse at 50% 35%,rgba(60,5,8,.88),rgba(0,0,0,.97) 70%)}
+#title{flex-direction:column;overflow:auto}
+.t-inner{max-width:560px;width:100%;text-align:center;margin:auto}
+.t-sub{font-size:12px;letter-spacing:.4em;color:#8b7a6c}
+.glitch{position:relative;margin:10px 0 0;font-family:"Special Elite",monospace;font-weight:400;font-size:clamp(36px,9vw,76px);letter-spacing:.08em;color:#efe1cd;text-shadow:0 0 22px rgba(210,20,30,.7);animation:tFlick 5s infinite;line-height:1.05}
+.glitch::before,.glitch::after{content:attr(data-text);position:absolute;inset:0}
+.glitch::before{color:#ff2a3a;opacity:.7;clip-path:inset(0 0 62% 0);animation:g1 2.9s infinite steps(1)}
+.glitch::after{color:#3a7aff;opacity:.45;clip-path:inset(58% 0 0 0);animation:g2 3.7s infinite steps(1)}
+@keyframes g1{0%,88%,100%{transform:none}90%{transform:translate(4px,-2px)}94%{transform:translate(-5px,1px)}}
+@keyframes g2{0%,80%,100%{transform:none}83%{transform:translate(-4px,2px)}87%{transform:translate(5px,0)}}
+@keyframes tFlick{0%,61%,63%,65%,100%{opacity:1}62%,64%{opacity:.25}}
+.t-kr{letter-spacing:.9em;color:#b03a3a;margin:6px 0 20px;padding-left:.9em}
+.paper{text-align:left;background:linear-gradient(#d8ccb3,#b9aa8c);color:#1d1410;padding:18px 20px 16px;border-radius:2px;box-shadow:0 20px 50px rgba(0,0,0,.8),inset 0 0 40px rgba(80,40,10,.35);transform:rotate(-.6deg);font-family:"Special Elite","Nanum Gothic Coding",monospace;position:relative}
+.paper::after{content:"";position:absolute;right:22px;bottom:30px;width:70px;height:60px;border-radius:50%;background:radial-gradient(circle,rgba(120,10,10,.35),transparent 70%);pointer-events:none}
+.paper h4{margin:0 0 8px;font-weight:400;letter-spacing:.2em;font-size:15px;border-bottom:1px solid #6b5a44;padding-bottom:6px}
+.paper ol{margin:6px 0 12px;padding-left:20px;font-size:14px;line-height:1.6}
+.sign-row{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
+.sign-row label{flex:1;font-size:13px;display:flex;flex-direction:column;gap:2px;min-width:160px}
+#nameInput{font-family:"Special Elite",monospace;font-size:20px;background:transparent;border:0;border-bottom:2px solid #3a2a1c;padding:4px 2px;color:#2a0606;letter-spacing:.1em;text-transform:uppercase;width:100%}
+#nameInput:focus{outline:none;border-bottom-color:#8b0f15}
+#btnSign{background:#5b0b0f;color:#f2e2cf;border:0;padding:12px 18px;font-size:16px;letter-spacing:.12em;min-height:46px;font-family:"Special Elite",monospace}
+#btnSign:hover{background:#8b0f15}
+#signScrawl{display:none;font-family:"Special Elite",monospace;font-size:26px;color:#5b0b0f;transform:rotate(-4deg)}
+.signed #signScrawl{display:block;animation:scrawl .9s steps(10) both}
+@keyframes scrawl{0%{clip-path:inset(0 100% 0 0)}100%{clip-path:inset(0 0 0 0)}}
+.linkish{background:none;border:0;color:#9b8a7a;text-decoration:underline;margin-top:14px;font-size:14px;min-height:40px}
+#endScreen .box,#modal .box,#netLost .box{background:rgba(10,6,6,.95);border:1px solid var(--line);max-width:560px;width:100%;padding:22px;max-height:88vh;overflow:auto;text-align:center}
+#endScreen h2{font-family:"Special Elite",monospace;font-weight:400;font-size:clamp(32px,7vw,54px);margin:0 0 8px;letter-spacing:.08em}
+#endScreen.lose h2{color:#ff3a3a;text-shadow:0 0 25px #900}#endScreen.win h2{color:#efe1cd;text-shadow:0 0 25px rgba(255,200,150,.5)}
+#endScreen p,#netLost p{color:#c2b09b;line-height:1.6}
+#netLost h2{font-family:"Special Elite",monospace;font-weight:400;font-size:clamp(26px,6vw,40px);margin:0 0 8px;color:#ff6a6a}
+#netBox{margin-top:16px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.netBtn{min-height:46px;font-size:16px;padding:10px 20px;width:min(100%,340px)}
+.netBtn:disabled{opacity:.45;cursor:not-allowed}
+#onlineNote{font-size:12px;color:#8b7a6c;max-width:420px;line-height:1.45}
+#lobby{width:min(100%,420px);background:rgba(10,6,6,.9);border:1px solid var(--line);padding:14px;display:flex;flex-direction:column;gap:10px;text-align:left}
+#lobby[hidden]{display:none}
+.lobRow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#codeShow{font-family:"Special Elite",monospace;font-size:30px;letter-spacing:.3em;color:#ffdfc8}
+#codeInput{flex:1;min-width:120px;font-family:"Special Elite",monospace;font-size:20px;letter-spacing:.25em;text-transform:uppercase;background:#0d0808;border:1px solid #4a2a2a;color:#f0e0cc;padding:8px 10px;min-height:44px}
+#codeInput:focus{outline:2px solid var(--hot)}
+#netStatus{font-size:13px;color:#c9b6a0;min-height:18px}
+#endScreen .btn{margin-top:10px;font-size:16px;padding:12px 22px}
+#modal .box{text-align:left;font-size:14px;line-height:1.65;color:#d2c4b2}
+#modal h3{font-family:"Special Elite",monospace;font-weight:400;font-size:24px;margin:0 0 6px;color:#f0e0cc}
+#modal h4{margin:14px 0 4px;color:#ff6a6a;font-size:14px}
+#modal ul{margin:0;padding-left:18px}
+#modal table{border-collapse:collapse;width:100%;font-size:13px}
+#modal td,#modal th{border-bottom:1px solid rgba(180,60,60,.25);padding:4px 6px;text-align:left}
+#modal .close{float:right}
+kbd{border:1px solid #555;border-radius:3px;padding:0 4px;font-size:12px;background:#1a1414}
+#toast{position:fixed;left:50%;bottom:22%;transform:translateX(-50%) translateY(20px);opacity:0;z-index:90;background:#1a0607;border:1px solid var(--blood);padding:10px 16px;font-size:14px;transition:.3s;pointer-events:none;max-width:90vw;text-align:center}
+#toast.show{opacity:1;transform:translateX(-50%)}
+@media (prefers-reduced-motion:reduce){#lamp,#cone,#dealer svg,.dhand svg{animation:none}}
+</style>
+</head>
+<body>
+<!-- 공용 그라디언트/필터 정의 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="gMetal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6c6e74"/><stop offset=".45" stop-color="#2a2b2f"/><stop offset="1" stop-color="#0e0e10"/></linearGradient>
+    <linearGradient id="fpMetal" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0c0c0e"/><stop offset=".35" stop-color="#3b3d42"/><stop offset=".55" stop-color="#55585e"/><stop offset="1" stop-color="#0e0e10"/></linearGradient>
+    <linearGradient id="gWood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a4826"/><stop offset="1" stop-color="#2a160b"/></linearGradient>
+    <radialGradient id="gFlash"><stop offset="0" stop-color="#fff"/><stop offset=".3" stop-color="#ffe08a"/><stop offset=".6" stop-color="#ff5a1a" stop-opacity=".8"/><stop offset="1" stop-color="#ff2000" stop-opacity="0"/></radialGradient>
+    <radialGradient id="mzRing" cx="45%" cy="40%"><stop offset="0" stop-color="#6d7076"/><stop offset=".7" stop-color="#2a2b30"/><stop offset="1" stop-color="#0b0b0c"/></radialGradient>
+    <radialGradient id="bore"><stop offset="0" stop-color="#000"/><stop offset=".75" stop-color="#050505"/><stop offset="1" stop-color="#2b2b2e"/></radialGradient>
+    <radialGradient id="headG" cx="50%" cy="38%" r="65%"><stop offset="0" stop-color="#241a1c"/><stop offset=".7" stop-color="#0b0708"/><stop offset="1" stop-color="#030203"/></radialGradient>
+    <linearGradient id="skinD" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a3c3a"/><stop offset=".45" stop-color="#b9aea2"/><stop offset="1" stop-color="#d9cfc2"/></linearGradient>
+    <linearGradient id="skinP" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1a0d0b"/><stop offset=".6" stop-color="#5a3428"/><stop offset="1" stop-color="#8a4a38"/></linearGradient>
+    <linearGradient id="canG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3a0c0c"/><stop offset=".4" stop-color="#9a2222"/><stop offset=".55" stop-color="#d9b0a0"/><stop offset=".7" stop-color="#7a1818"/><stop offset="1" stop-color="#2a0808"/></linearGradient>
+    <filter id="glowF" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="2.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="softF" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter>
+  </defs>
+</svg>
+
+<div id="app">
+  <div id="view">
+    <div id="cone"></div>
+    <div id="lamp"><div class="cord"></div><div class="shade"></div><div class="bulb"></div></div>
+    <div id="cam">
+      <div id="dealer">
+        <svg viewBox="0 0 200 200" aria-label="딜러">
+          <path d="M0 200 C8 150 52 126 100 126 C148 126 192 150 200 200Z" fill="#050304"/>
+          <path d="M0 200 C8 150 52 126 100 126" fill="none" stroke="#ff2a2a" stroke-opacity=".35" stroke-width="3" filter="url(#softF)"/>
+          <path d="M200 200 C192 150 148 126 100 126" fill="none" stroke="#7a9cc0" stroke-opacity=".18" stroke-width="3" filter="url(#softF)"/>
+          <path d="M82 124 L100 146 L118 124" fill="none" stroke="#1a1012" stroke-width="3"/>
+          <ellipse cx="100" cy="76" rx="44" ry="58" fill="url(#headG)"/>
+          <path d="M57 92 C52 50 70 22 100 18" fill="none" stroke="#ff3030" stroke-opacity=".55" stroke-width="3" filter="url(#softF)"/>
+          <path d="M143 92 C148 50 130 22 100 18" fill="none" stroke="#9fc2e8" stroke-opacity=".22" stroke-width="2.5" filter="url(#softF)"/>
+          <ellipse cx="80" cy="74" rx="13" ry="9" fill="#000"/><ellipse cx="120" cy="74" rx="13" ry="9" fill="#000"/>
+          <g class="eyes" filter="url(#glowF)">
+            <ellipse class="eyeL" cx="80" cy="74" rx="5.5" ry="2.6" fill="#e8f6ff"/>
+            <ellipse class="eyeR" cx="120" cy="74" rx="5.5" ry="2.6" fill="#e8f6ff"/>
+          </g>
+          <path d="M100 82 L96 98 L104 98Z" fill="#000" opacity=".5"/>
+          <g class="mouth"><path d="M74 110 Q100 120 126 110" fill="none" stroke="#5a1015" stroke-width="2"/></g>
+          <g class="grin"><path d="M68 106 Q100 136 132 106 Q100 122 68 106Z" fill="#1a0204" stroke="#8a1a1f" stroke-width="1.2"/>
+            <path d="M76 110 l4 6 4-5 4 6 4-5 4 7 4-7 4 6 4-6 4 5 4-6" fill="none" stroke="#cfc4b4" stroke-width="1.2"/></g>
+        </svg>
+      </div>
+      <div id="tableWrap"><div id="tableTop">
+        <div id="dItems"></div>
+        <div id="lineup"></div>
+        <div id="tGun"></div>
+        <div id="spentRow"></div>
+      </div></div>
+      <div class="dhand" id="handL"></div>
+      <div class="dhand" id="handR"></div>
+      <div id="dGun"></div>
+      <div id="dProp">
+        <div class="prop" id="dCan"></div>
+        <div class="prop" id="dCig"></div>
+        <div class="prop" id="dLens"></div>
+      </div>
+      <div id="fp">
+        <div id="muzzle"></div>
+        <div id="fpGun"></div>
+        <div class="prop" id="pCan"></div>
+        <div class="prop" id="pCig"></div>
+        <div class="prop wrists" id="pWrists"></div>
+        <div class="prop" id="pCuffs"></div>
+      </div>
+    </div>
+    <div id="dealerHud">
+      <div class="nm">DEALER</div>
+      <div class="defib" id="defib-dealer"><span class="lbl">CHARGES</span><div class="hp" id="hp-dealer"></div></div>
+      <div class="status" id="st-dealer"></div>
+    </div>
+    <div id="loadInfo">테이블 위에 산탄총이 놓여 있다.</div>
+    <div id="bigCount"></div>
+    <div id="topBtns">
+      <button class="btn" id="btnRules">규칙</button>
+      <button class="btn" id="btnMute">소리 켜짐</button>
+      <button class="btn" id="btnRestart">새 게임</button>
+    </div>
+    <div id="subtitle"></div>
+  </div>
+
+  <div id="hud">
+    <div id="pStats">
+      <div class="nm" id="nm-player">PLAYER</div>
+      <div class="defib" id="defib-player"><span class="lbl">CHARGES</span><div class="hp" id="hp-player"></div></div>
+      <div class="status" id="st-player"></div>
+    </div>
+    <div id="pItems" aria-label="내 아이템"></div>
+    <div id="actions">
+      <button class="shoot" id="btnShootDealer" disabled>딜러를 쏜다 ▲</button>
+      <button class="shoot self" id="btnShootSelf" disabled>나를 쏜다 ▼</button>
+      <div id="hint"></div>
+    </div>
+  </div>
+</div>
+
+<!-- FX -->
+<div class="fx" id="lowHp"></div>
+<div class="fx" id="shade"></div>
+<div class="fx" id="scan"></div>
+<div class="fx" id="vignette"></div>
+<div class="fx" id="hbVig"></div>
+<div class="fx" id="haze"></div>
+<canvas class="fx" id="grain"></canvas>
+<svg class="fx" id="crack" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
+  <path d="M500 520 L430 420 L380 300 L300 210 L250 40"/><path d="M500 520 L620 450 L700 380 L820 330 L990 260"/>
+  <path d="M500 520 L560 640 L590 760 L670 880 L700 1000"/><path d="M500 520 L380 600 L250 650 L120 760 L0 820"/>
+  <path d="M500 520 L520 380 L560 250 L600 120"/><path d="M500 520 L640 560 L780 620 L1000 640"/>
+  <path d="M430 420 L330 460 L200 450"/><path d="M620 450 L640 330"/><path d="M560 640 L460 720 L420 860"/><path d="M380 600 L360 720"/>
+  <circle cx="500" cy="520" r="26" fill="none" stroke="rgba(255,235,235,.7)" stroke-width="2"/>
+</svg>
+<div class="fx" id="dark"></div>
+<div class="fx" id="flash"></div>
+
+<div id="closeup" aria-hidden="true">
+  <svg id="cuSvg" viewBox="200 -30 220 130"></svg>
+  <div id="cuCaption"></div>
+</div>
+
+<div class="overlay" id="banner"><h2></h2><p></p></div>
+
+<div class="overlay show" id="title">
+  <div class="t-inner">
+    <div class="t-sub">지하 3층 · 처형실</div>
+    <h1 class="glitch" data-text="SHELL CONTRACT">SHELL CONTRACT</h1>
+    <div class="t-kr">산탄계약</div>
+    <form class="paper" id="signForm" autocomplete="off">
+      <h4>권리 포기 각서 · WAIVER</h4>
+      <div style="font-size:13px">본인은 아래 조건에 동의하며, 이 계약은 철회할 수 없다.</div>
+      <ol>
+        <li>산탄총에는 실탄과 공포탄이 무작위 순서로 장전된다.</li>
+        <li>딜러와 번갈아 방아쇠를 당긴다. 세 판을 살아남으면 계약은 끝난다.</li>
+        <li>마지막 라운드에서 심장이 멈춘 자는 돌아오지 않는다.</li>
+      </ol>
+      <div class="sign-row">
+        <label>서명 (닉네임)<input id="nameInput" maxlength="10" placeholder="PLAYER" spellcheck="false"></label>
+        <button id="btnSign" type="submit">SIGN · 딜러와 계약</button>
+      </div>
+      <div id="signScrawl"></div>
+    </form>
+    <div id="netBox">
+      <button class="btn netBtn" id="btnOnline" type="button" disabled>온라인 대전 · 친구와 1:1</button>
+      <div id="onlineNote">온라인 연결 확인 중…</div>
+      <div id="lobby" hidden>
+        <div class="lobRow"><button class="btn" id="btnHost" type="button">방 만들기</button><div id="codeShow" aria-live="polite"></div></div>
+        <div class="lobRow"><input id="codeInput" maxlength="6" placeholder="방 코드" autocomplete="off" spellcheck="false" aria-label="방 코드"><button class="btn" id="btnJoin" type="button">참가</button></div>
+        <div id="netStatus" aria-live="polite"></div>
+        <button class="linkish" id="btnLobbyBack" type="button" style="margin:0">취소</button>
+      </div>
+    </div>
+    <button class="linkish" id="btnRules2" type="button">규칙 먼저 읽기</button>
+  </div>
+</div>
+<div class="overlay" id="netLost"><div class="box"><h2></h2><p></p><button class="btn" id="netLostBtn"></button></div></div>
+
+<div class="overlay" id="endScreen"><div class="box"><h2></h2><p></p><button class="btn" id="endBtn"></button></div></div>
+
+<div class="overlay" id="modal" role="dialog" aria-modal="true" aria-labelledby="rulesTitle">
+  <div class="box">
+    <button class="btn close" id="btnCloseRules">닫기</button>
+    <h3 id="rulesTitle">규칙</h3>
+    <h4>탄창</h4>
+    <ul>
+      <li>매 로드마다 최대 8발(실탄·공포탄 최소 1발씩)이 장전되며 <b>실탄 수와 공포탄 수만</b> 공개된다. 순서는 알 수 없다.</li>
+      <li>라운드 I은 1실 2공 → 3실 2공, 라운드 II의 첫 로드는 1실 1공으로 고정. 그 외는 무작위.</li>
+      <li>배출된 탄은 테이블 오른쪽에 쌓인다. 남은 탄을 세어 확률을 계산하라.</li>
+      <li>탄을 모두 쓰면 새로 장전하고, 새 로드는 항상 당신이 먼저 시작한다.</li>
+    </ul>
+    <h4>사격</h4>
+    <ul>
+      <li><b>딜러를 쏜다</b> — 실탄이면 딜러 체력 -1(핸드쏘 시 -2), 공포탄이면 무효. 어느 쪽이든 턴 종료.</li>
+      <li><b>나를 쏜다</b> — 공포탄이면 <b>한 번 더</b> 당신의 차례. 실탄이면 체력 -1(핸드쏘 시 -2)과 함께 턴 종료.</li>
+    </ul>
+    <h4>아이템 (최대 8칸, 넘치면 받지 못함)</h4>
+    <ul>
+      <li><b>돋보기</b> — 약실의 다음 한 발을 본다.</li>
+      <li><b>맥주</b> — 다음 한 발을 펌프로 빼내고 무엇이었는지 공개한다.</li>
+      <li><b>핸드쏘</b> — 이번 발사의 실탄 피해 2배. 이미 잘린 상태면 사용 불가, 발사하면 원래대로.</li>
+      <li><b>수갑</b> — 상대의 다음 턴 1회를 건너뛴다. 묶여 있거나 막 풀린 상대에겐 사용 불가.</li>
+      <li><b>담배</b> — 체력 +1 (최대치까지).</li>
+    </ul>
+    <h4>라운드</h4>
+    <table>
+      <tr><th>라운드</th><th>체력</th><th>로드당 아이템</th></tr>
+      <tr><td>I</td><td>2</td><td>없음</td></tr>
+      <tr><td>II</td><td>4</td><td>2개씩</td></tr>
+      <tr><td>III</td><td>5</td><td>4개씩 · 체력 2 이하면 <b>전선 절단</b>(담배 회복 불가)</td></tr>
+    </table>
+    <h4>온라인 대전</h4>
+    <p>서버가 판정을 맡아 탄 순서는 누구에게도 보내지 않는다. 서로 상대가 맞은편의 '딜러'로 보인다. 3판 2선승이며 부활은 없고, 탄창마다 먼저 쏘는 사람이 번갈아 바뀐다. 연결이 끊겨도 10분 안에 돌아오면 이어서 할 수 있다.</p>
+    <p>아이템은 라운드가 바뀌면 사라진다. 라운드 I·II에서 죽으면 제세동기로 깨어나 라운드 I부터 다시. 라운드 III의 죽음은 되돌릴 수 없다.</p>
+    <h4>단축키</h4>
+    <p><kbd>D</kbd> 딜러를 쏜다 · <kbd>S</kbd> 나를 쏜다 · <kbd>1</kbd>~<kbd>8</kbd> 아이템 · <kbd>M</kbd> 음소거 · <kbd>Esc</kbd> 닫기</p>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script src="engine.js"></script>
+<script src="socket.io/socket.io.js"></script>
+<script>
+'use strict';
+/* GameEngine / DealerAI 는 engine.js 에서 불러온다 (서버와 같은 파일) */
+
+/* ==========================================================================
+ * 3) Sound — Web Audio API 합성 (외부 파일 없음)
+ * ========================================================================== */
+const Sound = (() => {
+  let ctx = null, master = null, sfx = null, amb = null, noiseBuf = null, muted = false;
+  const AMB = 0.55;
+  function init(){
+    if (ctx){ if (ctx.state === 'suspended') ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    try { ctx = new AC(); } catch (e){ return; }
+    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 8; comp.connect(ctx.destination);
+    master = ctx.createGain(); master.gain.value = muted ? 0 : 0.9; master.connect(comp);
+    sfx = ctx.createGain(); sfx.connect(master);
+    amb = ctx.createGain(); amb.gain.value = 0; amb.connect(master);
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    ambience();
+  }
+  const T = (t = 0) => ctx.currentTime + t;
+  function env(g, t, a, peak, dur){ g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(peak, 0.0002), t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dur); }
+  function noise({ t = 0, dur = .2, type = 'bandpass', freq = 1000, freqEnd = null, q = 1, peak = .5, a = .005, out } = {}){
+    if (!ctx) return; const t0 = T(t);
+    const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+    const f = ctx.createBiquadFilter(); f.type = type; f.frequency.setValueAtTime(freq, t0); f.Q.value = q;
+    if (freqEnd) f.frequency.exponentialRampToValueAtTime(freqEnd, t0 + a + dur);
+    const g = ctx.createGain(); env(g, t0, a, peak, dur);
+    src.connect(f); f.connect(g); g.connect(out || sfx);
+    src.start(t0, Math.random() * 1.5); src.stop(t0 + a + dur + .05);
+  }
+  function tone({ t = 0, freq = 440, freqEnd = null, dur = .2, type = 'sine', peak = .3, a = .005, out } = {}){
+    if (!ctx) return; const t0 = T(t);
+    const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(freq, t0);
+    if (freqEnd) o.frequency.exponentialRampToValueAtTime(freqEnd, t0 + a + dur);
+    const g = ctx.createGain(); env(g, t0, a, peak, dur);
+    o.connect(g); g.connect(out || sfx); o.start(t0); o.stop(t0 + a + dur + .05);
+  }
+  function ambience(){
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 170; lp.Q.value = 5; lp.connect(amb);
+    [[43.6,'sawtooth',.09],[44.15,'sawtooth',.09],[65.4,'sine',.06],[32.7,'sine',.12]].forEach(([f,type,gv]) => {
+      const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; const g = ctx.createGain(); g.gain.value = gv; o.connect(g); g.connect(lp); o.start();
+    });
+    const lfo = ctx.createOscillator(); lfo.frequency.value = .06; const lg = ctx.createGain(); lg.gain.value = 90; lfo.connect(lg); lg.connect(lp.frequency); lfo.start();
+    const n = ctx.createBufferSource(); n.buffer = noiseBuf; n.loop = true;
+    const nf = ctx.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 380; nf.Q.value = .6;
+    const ng = ctx.createGain(); ng.gain.value = .03; n.connect(nf); nf.connect(ng); ng.connect(amb); n.start();
+    const hum = ctx.createOscillator(); hum.frequency.value = 120; const hg = ctx.createGain(); hg.gain.value = .012; hum.connect(hg); hg.connect(amb); hum.start();
+    amb.gain.setTargetAtTime(AMB, T(), 2.5);
+  }
+  function duck(level, ms){ if (!ctx) return; amb.gain.cancelScheduledValues(T()); amb.gain.setTargetAtTime(level, T(), .04); setTimeout(() => ctx && amb.gain.setTargetAtTime(AMB, T(), .8), ms); }
+  return {
+    init, noise, tone,
+    get muted(){ return muted; },
+    setMuted(m){ muted = m; if (ctx) master.gain.setTargetAtTime(m ? 0 : .9, T(), .05); },
+    duck,
+    loadShell(t = 0){ tone({ t, freq:620, freqEnd:280, dur:.04, type:'square', peak:.1 }); noise({ t, dur:.05, freq:2800, q:3, peak:.3, a:.001 }); noise({ t:t + .05, dur:.08, freq:900, q:2, peak:.18 }); },
+    pump(){
+      noise({ dur:.1, freq:1300, q:2, peak:.55, a:.002 }); tone({ freq:190, freqEnd:90, dur:.08, type:'square', peak:.1 });
+      noise({ t:.22, dur:.12, freq:850, q:2, peak:.7, a:.002 }); tone({ t:.22, freq:260, freqEnd:120, dur:.1, type:'square', peak:.12 });
+      noise({ t:.23, dur:.03, type:'highpass', freq:4500, peak:.35, a:.001 });
+    },
+    gunshot(big){
+      noise({ dur:big ? 1.2 : .85, type:'lowpass', freq:9000, freqEnd:260, peak:1.6, a:.001 });
+      noise({ dur:.06, type:'highpass', freq:2500, peak:1, a:.001 });
+      tone({ freq:big ? 105 : 140, freqEnd:28, dur:.55, peak:1.3, a:.002 });
+      noise({ t:.14, dur:1.6, type:'lowpass', freq:900, freqEnd:120, peak:.4, a:.04 });
+      noise({ t:.45, dur:1.2, type:'lowpass', freq:500, freqEnd:90, peak:.16, a:.05 });
+      tone({ t:.3, freq:4200, dur:2.2, peak:.02, a:.3 }); // 이명
+      duck(.08, 2200);
+    },
+    click(){ noise({ dur:.02, type:'highpass', freq:3800, peak:.8, a:.001 }); tone({ freq:2400, dur:.015, type:'square', peak:.15, a:.001 }); noise({ t:.075, dur:.035, freq:1300, q:5, peak:.35, a:.001 }); duck(.0005, 1500); },
+    heartbeat(v = .5){ if (!ctx) return; tone({ freq:68, freqEnd:38, dur:.15, peak:v, a:.008 }); tone({ t:.24, freq:58, freqEnd:34, dur:.17, peak:v * .7, a:.008 }); },
+    thud(){ tone({ freq:90, freqEnd:40, dur:.3, peak:.7 }); noise({ dur:.2, type:'lowpass', freq:400, peak:.5 }); },
+    magnifier(){ [1320,1760,2210].forEach((f,i) => tone({ t:i * .06, freq:f, dur:.6, peak:.07 })); noise({ dur:.3, type:'highpass', freq:6000, peak:.05, a:.05 }); },
+    beer(){ noise({ dur:.18, type:'highpass', freq:3500, peak:.5, a:.002 }); for (let i = 0; i < 5; i++){ noise({ t:.3 + i * .13, dur:.09, type:'lowpass', freq:420, peak:.45, a:.01 }); tone({ t:.3 + i * .13, freq:180 + i * 12, freqEnd:120, dur:.08, peak:.12 }); } },
+    saw(){ for (let i = 0; i < 7; i++){ noise({ t:i * .14, dur:.11, freq:i % 2 ? 2600 : 1800, q:6, peak:.45, a:.02 }); tone({ t:i * .14, freq:i % 2 ? 300 : 220, dur:.1, type:'sawtooth', peak:.06 }); } tone({ t:1.05, freq:3200, dur:.25, type:'triangle', peak:.08 }); },
+    cuffs(){ [0,.09,.22,.3].forEach((t,i) => { tone({ t, freq:[2600,3300,2900,3700][i], dur:.18, type:'triangle', peak:.12 }); noise({ t, dur:.04, type:'highpass', freq:5000, peak:.3, a:.001 }); }); tone({ t:.45, freq:800, freqEnd:400, dur:.06, type:'square', peak:.12 }); },
+    cigarette(){ tone({ freq:3000, dur:.02, type:'square', peak:.15 }); noise({ dur:.06, freq:3200, q:3, peak:.4, a:.001 }); noise({ t:.15, dur:.7, type:'highpass', freq:2500, peak:.06, a:.1 }); noise({ t:1, dur:1.1, type:'lowpass', freq:700, peak:.14, a:.3 }); },
+    itemDrop(t = 0){ tone({ t, freq:240, freqEnd:90, dur:.09, peak:.25 }); noise({ t, dur:.05, freq:1500, q:2, peak:.15 }); },
+    deny(){ tone({ freq:95, dur:.14, type:'square', peak:.12 }); },
+    sign(){ for (let i = 0; i < 6; i++) noise({ t:i * .07, dur:.05, freq:3500 + Math.random() * 1500, q:4, peak:.18, a:.01 }); },
+    boom(){ tone({ freq:55, freqEnd:25, dur:1.8, peak:.8, a:.01 }); noise({ dur:1.5, type:'lowpass', freq:300, freqEnd:60, peak:.5, a:.02 }); tone({ t:.1, freq:310, freqEnd:290, dur:1.6, type:'triangle', peak:.05 }); },
+    buzz(){ tone({ freq:120, dur:.08, type:'square', peak:.03 }); noise({ dur:.05, type:'highpass', freq:6000, peak:.04 }); },
+    win(){ [220,261.6,329.6,415.3].forEach((f,i) => tone({ t:i * .3, freq:f, dur:2.2, type:'triangle', peak:.14, a:.05 })); tone({ t:1.3, freq:110, dur:3, peak:.2, a:.3 }); },
+    lose(){ tone({ freq:110, freqEnd:28, dur:2.8, type:'sawtooth', peak:.3, a:.02 }); noise({ dur:2.6, type:'lowpass', freq:700, freqEnd:60, peak:.45, a:.2 }); tone({ t:1.2, freq:880, dur:3.2, peak:.07, a:.01 }); }
+  };
+})();
+
+
+
+/* ==========================================================================
+ * 4) Renderer / Motion 계층 — 1인칭 무대 연출
+ * --------------------------------------------------------------------------
+ *  엔진이 돌려준 events 를 순서대로 재생한다. 게임 규칙은 여기 없다.
+ *  온라인에서는 서버/호스트가 보낸 filterEvent 된 이벤트를 eventQueue 에 넣으면 끝.
+ * ========================================================================== */
+{
+  const $ = s => document.querySelector(s);
+  const ITEMS = GameEngine.ITEMS;
+  const ROMAN = ['', 'I', 'II', 'III'];
+  const ICONS = {
+    magnifier:'<svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="M14.5 14.5 21 21"/><path d="M7.5 8.2a3 3 0 0 1 2.5-1.7"/></svg>',
+    beer:'<svg viewBox="0 0 24 24"><rect x="7" y="4" width="10" height="17" rx="2"/><path d="M7 7h10M7 18h10"/><path d="M10.5 2.5h3"/><path d="M10 11h4v4h-4z"/></svg>',
+    saw:'<svg viewBox="0 0 24 24"><path d="M3 15 15 6l3 3-12 9z"/><path d="M5 16.5l1 1.5M7.5 14.6l1 1.6M10 12.7l1 1.6M12.5 10.8l1 1.6"/><path d="M15 6l2.5-2.5 4 4L18 9"/></svg>',
+    cuffs:'<svg viewBox="0 0 24 24"><circle cx="6.5" cy="14" r="4.5"/><circle cx="17.5" cy="14" r="4.5"/><path d="M9 10.5c1-2 5-2 6 0"/><path d="M5 9.7V8M19 9.7V8"/></svg>',
+    cigarette:'<svg viewBox="0 0 24 24"><rect x="5" y="9" width="14" height="12" rx="1"/><path d="M8 9V4h2v5M11.5 9V3h2v6M15 9V5h2v4"/><path d="M5 13h14"/></svg>'
+  };
+
+  /* ---------- SVG 아트 ---------- */
+  const SIDE_GUN_INNER = `
+    <path d="M4 42 L94 30 L124 30 L124 60 L104 60 L86 80 L66 80 L78 58 L4 68 Z" fill="url(#gWood)" stroke="#120a05"/>
+    <path d="M10 46 L90 35" stroke="rgba(255,200,150,.12)" stroke-width="2"/>
+    <rect x="122" y="27" width="80" height="31" rx="3" fill="url(#gMetal)" stroke="#000"/>
+    <rect class="port" x="150" y="33" width="34" height="9" fill="#040404"/>
+    <rect class="peek" x="153" y="34.5" width="28" height="6" rx="1.5" fill="#333"/>
+    <rect class="portCover" x="150" y="33" width="34" height="9" fill="url(#gMetal)" stroke="#000" stroke-width=".6"/>
+    <path d="M150 58 q9 17 24 0" fill="none" stroke="#1b1b1e" stroke-width="4"/>
+    <line x1="161" y1="58" x2="159" y2="68" stroke="#3a3a3a" stroke-width="3"/>
+    <rect x="200" y="29" width="98" height="11" fill="url(#gMetal)" stroke="#000"/>
+    <rect x="200" y="41" width="88" height="9" fill="#1c1c1f" stroke="#000"/>
+    <g class="tip"><rect x="298" y="29" width="128" height="11" fill="url(#gMetal)" stroke="#000"/><rect x="288" y="41" width="108" height="9" fill="#1c1c1f" stroke="#000"/><rect x="418" y="25" width="6" height="4" fill="#888"/></g>
+    <path class="cutEdge" d="M298 29 l4 2 -4 2 4 2 -4 2 4 3" stroke="#e8cf96" fill="none" stroke-width="1.4"/>
+    <g class="pump"><rect x="236" y="39" width="74" height="15" rx="3" fill="url(#gWood)" stroke="#120a05"/>
+      <g stroke="rgba(0,0,0,.6)" stroke-width="2"><line x1="248" y1="41" x2="248" y2="52"/><line x1="258" y1="41" x2="258" y2="52"/><line x1="268" y1="41" x2="268" y2="52"/><line x1="278" y1="41" x2="278" y2="52"/><line x1="288" y1="41" x2="288" y2="52"/><line x1="298" y1="41" x2="298" y2="52"/></g>
+      <path class="dh" d="M250 54 C246 66 252 76 262 76 L290 74 C298 72 298 62 292 58 L286 54Z" fill="url(#skinD)" stroke="#2a0608"/></g>
+    <path class="dh" d="M84 50 C74 60 74 78 86 84 L104 84 C112 80 112 66 106 58 L100 50Z" fill="url(#skinD)" stroke="#2a0608"/>
+    <ellipse class="mf mfL" cx="458" cy="34" rx="36" ry="19" fill="url(#gFlash)"/>
+    <ellipse class="mf mfS" cx="330" cy="34" rx="42" ry="22" fill="url(#gFlash)"/>`;
+  const sideGun = () => '<svg class="gunSide" viewBox="0 0 440 90">' + SIDE_GUN_INNER + '</svg>';
+
+  const FP_GUN = `<svg viewBox="0 0 300 700" aria-hidden="true">
+    <path d="M0 700 L0 560 C30 430 78 310 108 236 L132 244 C108 320 84 440 96 700Z" fill="url(#skinP)"/>
+    <path d="M0 700 L0 600 C20 560 50 560 70 600 L90 700Z" fill="#120a0a"/>
+    <path d="M300 700 L300 560 C268 470 236 400 196 352 L180 372 C204 420 220 520 214 700Z" fill="url(#skinP)"/>
+    <path d="M300 700 L300 610 C276 590 236 600 222 640 L216 700Z" fill="#120a0a"/>
+    <polygon points="141,62 159,62 174,258 126,258" fill="#141416" stroke="#000"/>
+    <g class="fptip"><polygon points="144,16 156,16 163,112 137,112" fill="url(#fpMetal)" stroke="#000"/><ellipse cx="150" cy="16" rx="6" ry="2.6" fill="#000"/><circle cx="150" cy="11.5" r="1.8" fill="#c8c8c8"/></g>
+    <polygon points="137,112 163,112 180,252 120,252" fill="url(#fpMetal)" stroke="#000"/>
+    <g class="cutTop"><ellipse cx="150" cy="112" rx="13" ry="4.5" fill="#000" stroke="#e8cf96" stroke-width="1.2" stroke-dasharray="3 2"/></g>
+    <polygon points="122,172 178,172 194,252 106,252" fill="url(#gWood)" stroke="#120a05"/>
+    <g stroke="rgba(0,0,0,.55)" stroke-width="2"><line x1="120" y1="186" x2="180" y2="186"/><line x1="117" y1="200" x2="183" y2="200"/><line x1="114" y1="214" x2="186" y2="214"/><line x1="111" y1="228" x2="189" y2="228"/></g>
+    <path d="M104 206 C92 226 96 252 114 262 L126 250 C114 242 112 224 120 208Z" fill="url(#skinP)" stroke="#1a0b08"/>
+    <polygon points="110,252 190,252 202,344 98,344" fill="url(#fpMetal)" stroke="#000"/>
+    <rect x="142" y="256" width="16" height="10" fill="#060606"/>
+    <path d="M100 344 L200 344 L246 540 L54 540 Z" fill="url(#gWood)" stroke="#120a05"/>
+    <path d="M196 350 C226 372 236 410 232 450 L204 470 C206 420 196 386 180 368Z" fill="url(#skinP)" stroke="#1a0b08"/>
+    <ellipse class="mf mfL" cx="150" cy="8" rx="46" ry="40" fill="url(#gFlash)"/>
+    <ellipse class="mf mfS" cx="150" cy="104" rx="56" ry="46" fill="url(#gFlash)"/>
+  </svg>`;
+
+  const MUZZLE = `<svg viewBox="0 0 300 300" aria-hidden="true">
+    <rect x="128" y="160" width="44" height="40" fill="#18181a"/>
+    <circle cx="150" cy="218" r="36" fill="url(#mzRing)" stroke="#000" stroke-width="2"/><circle cx="150" cy="218" r="24" fill="#0e0e10"/><circle cx="150" cy="218" r="7" fill="#2a2a2d"/>
+    <circle cx="150" cy="128" r="64" fill="url(#mzRing)" stroke="#000" stroke-width="2"/>
+    <circle class="sawRing" cx="150" cy="128" r="63" fill="none" stroke="#e8cf96" stroke-width="3" stroke-dasharray="7 5"/>
+    <circle cx="150" cy="128" r="47" fill="url(#bore)"/>
+    <circle cx="150" cy="58" r="4.5" fill="#d0d0d0"/>
+    <circle class="mf" cx="150" cy="128" r="150" fill="url(#gFlash)"/>
+  </svg>`;
+
+  const HAND = `<svg viewBox="0 0 100 100" aria-hidden="true"><g class="hs">
+    <path d="M30 0 L70 0 L72 28 C82 34 86 44 84 54 L82 90 C81 96 75 96 74 90 L71 62 L68 94 C67 100 61 100 60 94 L58 62 L55 95 C54 101 48 101 47 95 L45 62 L42 90 C41 96 35 96 34 90 L33 56 C26 50 18 40 16 32 C14 24 22 22 26 30 L30 36 Z" fill="url(#skinD)" stroke="#2a0608" stroke-width="1.2"/>
+    <g stroke="#6e605b" stroke-width="1" fill="none" opacity=".7"><path d="M44 56 q3 3 6 0"/><path d="M56 56 q3 3 6 0"/><path d="M68 54 q3 3 6 0"/></g>
+    <g class="cuffRing"><rect x="26" y="8" width="48" height="13" rx="5" fill="rgba(0,0,0,.2)" stroke="#b9c0ca" stroke-width="4"/><circle cx="50" cy="4" r="4" fill="none" stroke="#9aa0a8" stroke-width="2.5"/></g>
+  </g></svg>`;
+
+  const CAN = `<svg viewBox="0 0 60 110"><rect x="5" y="12" width="50" height="94" rx="7" fill="url(#canG)" stroke="#1a0505"/><ellipse cx="30" cy="12" rx="25" ry="6" fill="#bdbdbd" stroke="#555"/><rect x="24" y="8" width="12" height="5" rx="2" fill="#777"/><rect x="5" y="44" width="50" height="22" fill="rgba(0,0,0,.35)"/><path d="M14 50 h32 M14 60 h20" stroke="#e0c9aa" stroke-width="2"/></svg>`;
+  const CIG = `<svg viewBox="0 0 140 24"><rect x="0" y="4" width="34" height="16" rx="2" fill="#c8893e"/><rect x="34" y="4" width="96" height="16" fill="#eee6da"/><rect class="ember" x="128" y="4" width="10" height="16" rx="2" fill="#ff4a1a"/><rect x="128" y="4" width="4" height="16" fill="#555"/></svg>`;
+  const LENS = `<svg viewBox="0 0 100 100"><line x1="58" y1="58" x2="94" y2="94" stroke="#2a1a10" stroke-width="10" stroke-linecap="round"/><circle cx="38" cy="38" r="28" fill="rgba(180,220,255,.18)" stroke="#b8893a" stroke-width="6"/><path d="M22 30 a18 18 0 0 1 14 -12" stroke="rgba(255,255,255,.6)" stroke-width="3" fill="none"/></svg>`;
+  const CUFFS = `<svg viewBox="0 0 120 60"><circle cx="28" cy="32" r="20" fill="none" stroke="#c4cad3" stroke-width="6"/><circle cx="92" cy="32" r="20" fill="none" stroke="#c4cad3" stroke-width="6"/><path d="M48 30 h6 m4 0 h6 m4 0 h6" stroke="#9aa0a8" stroke-width="5" stroke-linecap="round"/></svg>`;
+  const WRISTS = `<svg viewBox="0 0 300 170" aria-hidden="true">
+    <path d="M10 170 C40 130 80 90 120 70 L138 96 C104 116 74 146 60 170Z" fill="url(#skinP)" stroke="#1a0b08"/>
+    <path d="M290 170 C260 130 220 90 180 70 L162 96 C196 116 226 146 240 170Z" fill="url(#skinP)" stroke="#1a0b08"/>
+    <path d="M120 70 C112 50 124 34 140 40 L146 66 L138 96Z" fill="#7a4434"/><path d="M180 70 C188 50 176 34 160 40 L154 66 L162 96Z" fill="#7a4434"/>
+    <g class="cuffRing"><ellipse cx="126" cy="84" rx="16" ry="20" fill="none" stroke="#c4cad3" stroke-width="6"/><ellipse cx="174" cy="84" rx="16" ry="20" fill="none" stroke="#c4cad3" stroke-width="6"/><path d="M142 84 h16" stroke="#9aa0a8" stroke-width="5"/></g>
+  </svg>`;
+  const SAW_LENS_CU = `
+    <g class="saw" transform="translate(298 30) rotate(-14)"><g class="sawStroke">
+      <path d="M-46 -20 L74 -24 L74 -4 L-46 -4 Z" fill="#a7b0ba" stroke="#2a2a2a" stroke-width=".8"/>
+      <path d="M-46 -4 l4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4" fill="#7d858e" stroke="#4a5058" stroke-width=".8"/>
+      <path d="M-40 -16 L60 -19" stroke="rgba(255,255,255,.5)" stroke-width="1"/>
+      <path d="M72 -28 h26 a6 6 0 0 1 6 6 v14 a6 6 0 0 1 -6 6 h-26 z" fill="url(#gWood)" stroke="#120a05"/><rect x="80" y="-21" width="16" height="8" rx="3" fill="#120a05"/>
+      <circle class="sawPoint" cx="0" cy="-2" r="1" fill="none"/>
+    </g></g>
+    <g class="lens" transform="translate(167 37)"><circle r="17" fill="rgba(180,220,255,.12)" stroke="#b8893a" stroke-width="3"/><path d="M-9 -9 a12 12 0 0 1 9 -5" stroke="rgba(255,255,255,.6)" stroke-width="1.6" fill="none"/><line x1="12" y1="12" x2="36" y2="36" stroke="#2a1a10" stroke-width="6" stroke-linecap="round"/></g>`;
+
+  /* ---------- 상태 ---------- */
+  let gameState = GameEngine.createState({ playerName:'PLAYER' });
+  /* 화면이 그리는 '내 시점' 상태. 솔로/호스트는 엔진에서 바로 계산, 게스트는 호스트가 보낸 view(좌석 반전)를 쓴다 */
+  let localView = null;
+  const LV = () => localView || GameEngine.viewFor(gameState, 'player');
+  let MODE = 'solo'; // solo | host | guest
+  let playerName = 'PLAYER';
+  const eventQueue = [];
+  let pumping = false, dealerPending = false, session = 0;
+  const ABORT = Symbol('abort');
+  const RUNNING = new Set();
+  let shownLeft = 0;
+  let U = 8, OY = 0;
+
+  const wait = ms => { const sid = session; return new Promise((res, rej) => setTimeout(() => sid === session ? res() : rej(ABORT), ms)); };
+  /** Web Animations 래퍼: 끝나면 최종 스타일을 인라인으로 고정하고, 세션이 바뀌면 중단 */
+  async function A(el, kf, dur, easing = 'cubic-bezier(.2,.8,.2,1)'){
+    const sid = session;
+    const a = el.animate(kf, { duration:dur, easing, fill:'forwards' });
+    RUNNING.add(a);
+    try { await a.finished; } catch (e){}
+    RUNNING.delete(a);
+    if (sid !== session) throw ABORT;
+    try { a.commitStyles(); } catch (e){}
+    a.cancel();
+  }
+  const u = n => (n * U) + 'px';
+  const silent = p => p.catch(() => {});
+
+  /* ---------- DOM 준비 ---------- */
+  const view = $('#view'), cam = $('#cam'), dealer = $('#dealer'), hL = $('#handL'), hR = $('#handR');
+  const tGun = $('#tGun'), dGun = $('#dGun'), fpGun = $('#fpGun'), muzzle = $('#muzzle');
+  tGun.innerHTML = sideGun(); dGun.innerHTML = sideGun(); fpGun.innerHTML = FP_GUN; muzzle.innerHTML = MUZZLE;
+  hL.innerHTML = HAND; hR.innerHTML = HAND;
+  $('#pCan').innerHTML = CAN; $('#dCan').innerHTML = CAN; $('#pCig').innerHTML = CIG; $('#dCig').innerHTML = CIG;
+  $('#dLens').innerHTML = LENS; $('#pCuffs').innerHTML = CUFFS; $('#pWrists').innerHTML = WRISTS;
+  const cuSvg = $('#cuSvg'); cuSvg.innerHTML = SIDE_GUN_INNER + SAW_LENS_CU; cuSvg.classList.add('gunSide');
+  const tGunSvg = tGun.firstElementChild, dGunSvg = dGun.firstElementChild;
+
+  function layout(){
+    const w = view.clientWidth, h = view.clientHeight;
+    U = Math.min(w * 1.28, h * 4 / 3) / 100;
+    OY = Math.max(0, (h - 75 * U) * .42);
+    view.style.setProperty('--u', U + 'px'); view.style.setProperty('--oy', OY + 'px');
+  }
+  new ResizeObserver(layout).observe(view); layout();
+
+  /* ---------- 액션 디스패치 (UI ↔ 엔진의 유일한 연결점) ---------- */
+  function dispatchAction(action){
+    if (MODE === 'guest') return Net.sendAction(action);     // 게스트: 호스트에게 요청만 보낸다
+    const res = GameEngine.apply(gameState, action);
+    if (!res.ok){ if (action.actor !== 'dealer'){ toast(res.error); Sound.deny(); } return false; }
+    commit(res);
+    return true;
+  }
+  /** 엔진 결과 반영: 내 화면엔 'player' 시점 이벤트, 호스트면 게스트에게 'dealer' 시점 이벤트를 보낸다 */
+  function commit(res){
+    gameState = res.state;
+    for (const e of res.events) eventQueue.push(GameEngine.filterEvent(e, 'player'));
+    if (MODE === 'host') Net.broadcast(res.events);
+    pump();
+  }
+  window.dispatchAction = dispatchAction;
+  window.getGameState = () => gameState;
+  window.getLocalView = () => LV();
+  window.GameEngine = GameEngine;
+
+  async function pump(){
+    if (pumping) return;
+    pumping = true; updateControls();
+    const sid = session;
+    try { while (eventQueue.length && sid === session) await playEvent(eventQueue.shift()); }
+    catch (err){ if (err !== ABORT) { console.error(err); resetPoses(); } }
+    if (sid !== session) return;
+    pumping = false; render(); scheduleDealer();
+  }
+  function scheduleDealer(){
+    if (MODE !== 'solo' || dealerPending || pumping) return;
+    if (gameState.phase !== 'playing' || gameState.turn !== 'dealer') return;
+    dealerPending = true; updateControls();
+    const sid = session;
+    setTimeout(() => {
+      if (sid !== session) return;
+      dealerPending = false;
+      if (gameState.phase !== 'playing' || gameState.turn !== 'dealer'){ updateControls(); return; }
+      const a = DealerAI.decide(GameEngine.viewFor(gameState, 'dealer'));
+      if (!dispatchAction(a)) dispatchAction({ type:'SHOOT', actor:'dealer', target:'opponent' });
+    }, 1000 + Math.random() * 400);
+  }
+  const canAct = () => { const v = LV(); return v.phase === 'playing' && v.turn === 'player' && !pumping && !dealerPending && !Net.pending; };
+
+  /* ---------- 정적 렌더 ---------- */
+  function renderHp(who, hp, max, fx){
+    const el = $('#hp-' + who), prev = el.querySelectorAll('.bolt.on').length;
+    el.innerHTML = '';
+    for (let i = 0; i < max; i++){
+      const b = document.createElement('span'); b.className = 'bolt' + (i < hp ? ' on' : '');
+      if (fx === 'lose' && i >= hp && i < prev) b.classList.add('lost');
+      if (fx === 'gain' && i < hp && i >= prev) b.classList.add('gain');
+      el.appendChild(b);
+    }
+    $('#defib-' + who).classList.toggle('cut', LV().round === 3 && hp <= 2 && max > 0);
+    if (who === 'player') $('#lowHp').style.opacity = max && hp <= 1 ? .95 : max && hp <= 2 ? .5 : 0;
+  }
+  function renderItems(who, items, newCount = 0){
+    if (who === 'dealer'){
+      const el = $('#dItems'); el.innerHTML = '';
+      for (let i = 0; i < GameEngine.MAX_SLOTS; i++){
+        const d = document.createElement('div'); const it = items[i];
+        d.className = 'titem' + (it ? '' : ' empty') + (it && i >= items.length - newCount ? ' new' : '');
+        if (it){ d.innerHTML = ICONS[it]; d.title = ITEMS[it].name; }
+        el.appendChild(d);
+      }
+      return;
+    }
+    const el = $('#pItems'); el.innerHTML = '';
+    for (let i = 0; i < GameEngine.MAX_SLOTS; i++){
+      const it = items[i]; const s = document.createElement('button'); s.className = 'slot'; s.type = 'button';
+      if (it){
+        s.classList.add('filled'); if (i >= items.length - newCount) s.classList.add('new');
+        s.innerHTML = '<span class="k">' + (i + 1) + '</span>' + ICONS[it] + '<span class="in">' + ITEMS[it].name + '</span>';
+        s.title = ITEMS[it].name + ' — ' + ITEMS[it].desc; s.setAttribute('aria-label', (i + 1) + '번 ' + ITEMS[it].name + ': ' + ITEMS[it].desc);
+        s.addEventListener('click', () => onItem(i));
+        s.addEventListener('mouseenter', () => setHint(ITEMS[it].name + ' — ' + ITEMS[it].desc));
+        s.addEventListener('mouseleave', () => updateControls());
+      } else { s.tabIndex = -1; s.setAttribute('aria-hidden', 'true'); }
+      el.appendChild(s);
+    }
+  }
+  function renderStatus(who, p, cut){
+    const t = [];
+    if (p.cuffed) t.push('수갑 — 다음 턴 스킵'); if (p.cuffBroken) t.push('수갑 풀림');
+    if (p.saw) t.push('총열 절단 ×2'); if (cut) t.push('전선 절단 — 회복 불가');
+    $('#st-' + who).innerHTML = t.map(x => '<span>' + x + '</span>').join('');
+    if (who === 'dealer'){ hL.classList.toggle('cuffed', !!p.cuffed); hR.classList.toggle('cuffed', !!p.cuffed); }
+    else $('#pWrists').classList.toggle('cuffed', !!p.cuffed);
+  }
+  function renderSpent(list){ $('#spentRow').innerHTML = list.map(x => '<span class="tshell ' + x + '"></span>').join(''); }
+  function addSpent(x){ const s = document.createElement('span'); s.className = 'tshell ' + x; $('#spentRow').appendChild(s); }
+  function setLoadInfo(info, left, loadNo){
+    shownLeft = left;
+    $('#loadInfo').innerHTML = 'LOAD ' + loadNo + ' · <span class="l">실 ' + info.live + '</span> / <span class="b">공 ' + info.blank + '</span> · 남은 탄 <b>' + left + '</b>';
+  }
+  function decShells(){ shownLeft = Math.max(0, shownLeft - 1); const b = $('#loadInfo b'); if (b) b.textContent = shownLeft; }
+  function setSawed(on){ document.querySelectorAll('.gunSide').forEach(g => g.classList.toggle('sawed', !!on)); fpGun.classList.toggle('sawed', !!on); muzzle.classList.toggle('sawed', !!on); }
+  function setTurn(who){ $('#hud').classList.toggle('active', who === 'player'); dealer.classList.toggle('watch', who === 'dealer'); }
+  const setHint = t => $('#hint').textContent = t;
+  function say(t){ const el = $('#subtitle'); el.textContent = t; el.classList.remove('in'); void el.offsetWidth; el.classList.add('in'); }
+  let toastT = 0;
+  function toast(t){ const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 2200); }
+  const nameOf = id => id === 'player' ? playerName : '딜러';
+
+  function render(){
+    const v = LV();
+    if (v.phase === 'idle') return;
+    $('#dealerHud .nm').textContent = v.mode === 'pvp' ? '상대 · ' + v.players.dealer.name + '  (' + v.wins.dealer + '승)' : 'DEALER';
+    if (v.mode === 'pvp') $('#nm-player').dataset.w = v.wins.player;
+    $('#nm-player').textContent = v.players.player.name + (v.mode === 'pvp' ? '  (' + v.wins.player + '승)' : '');
+    $('#btnRestart').textContent = v.mode === 'pvp' ? '나가기' : '새 게임';
+    for (const id of ['player','dealer']){ const p = v.players[id]; renderHp(id, p.hp, v.maxHp); renderItems(id, p.items); renderStatus(id, p, v.wiresCut[id]); }
+    renderSpent(v.spent); setLoadInfo(v.loadInfo, v.shellsLeft, v.loadNo);
+    setSawed(v.players.player.saw || v.players.dealer.saw);
+    setTurn(v.phase === 'playing' ? v.turn : null);
+    updateControls();
+  }
+  function updateControls(){
+    const ok = canAct();
+    $('#btnShootDealer').disabled = !ok; $('#btnShootSelf').disabled = !ok;
+    $('#pItems').classList.toggle('locked', !ok);
+    if (ok){
+      const k = LV().known;
+      setHint(k ? '돋보기로 본 다음 탄: ' + (k === 'live' ? '실탄' : '공포탄') : '총을 들거나 아이템을 써라 · [D] [S] [1-8]');
+      say(k ? '당신의 차례. 약실엔 ' + (k === 'live' ? '실탄' : '공포탄') + '이 있다.' : '당신의 차례.');
+    } else if (LV().phase === 'playing' && LV().turn === 'dealer') setHint(MODE === 'solo' ? '딜러가 생각 중이다…' : '상대가 생각 중이다…');
+    else if (Net.pending) setHint('전송 중…');
+    else setHint('');
+  }
+
+  /* ---------- FX 헬퍼 ---------- */
+  function fxShake(big){ view.classList.remove('shake','shake2'); void view.offsetWidth; view.classList.add(big ? 'shake2' : 'shake'); setTimeout(() => view.classList.remove('shake','shake2'), 950); }
+  function fxFlash(c){ const f = $('#flash'); f.style.background = c; f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); }
+  function fxBlast(){ const a = $('#app'); a.classList.add('blast'); setTimeout(() => { a.classList.remove('blast'); a.classList.add('ghost'); setTimeout(() => a.classList.remove('ghost'), 1150); }, 90); }
+  function fxCrack(on){ const c = $('#crack'); c.classList.remove('on'); if (on){ void c.getBoundingClientRect(); c.classList.add('on'); } }
+  const dark = v => { $('#dark').style.opacity = v; };
+  const hb = on => $('#hbVig').classList.toggle('on', on);
+  function fire(el){ el.classList.remove('fire'); void el.getBoundingClientRect(); el.classList.add('fire'); setTimeout(() => el.classList.remove('fire'), 260); }
+  function smoke(x, y, n = 6){
+    for (let i = 0; i < n; i++){
+      const s = document.createElement('div'); s.className = 'smoke'; s.style.left = x + 'px'; s.style.top = y + 'px'; cam.appendChild(s);
+      const dx = (Math.random() - .5) * 40;
+      s.animate([{ transform:'translate(-50%,-50%) scale(.4)', opacity:.0 },{ opacity:.8, offset:.2 },{ transform:`translate(calc(-50% + ${dx}px), calc(-50% - ${u(14)})) scale(2.6)`, opacity:0 }], { duration:2200 + Math.random() * 900, delay:i * 220, easing:'ease-out' }).finished.then(() => s.remove(), () => s.remove());
+    }
+  }
+  function sparks(x, y, n = 6){
+    for (let i = 0; i < n; i++){
+      const s = document.createElement('div'); s.className = 'spark'; s.style.left = x + 'px'; s.style.top = y + 'px'; document.body.appendChild(s);
+      const ang = Math.PI * (.6 + Math.random() * .8), d = 30 + Math.random() * 70;
+      s.animate([{ transform:'translate(0,0)', opacity:1 },{ transform:`translate(${Math.cos(ang) * d}px, ${Math.sin(ang) * d * -1 + 40}px)`, opacity:0 }], { duration:300 + Math.random() * 300, easing:'ease-out' }).finished.then(() => s.remove(), () => s.remove());
+    }
+  }
+  const camRect = () => cam.getBoundingClientRect();
+  function centerOf(el){ const r = el.getBoundingClientRect(); return { x:r.left + r.width / 2, y:r.top + r.height / 2, w:r.width, h:r.height }; }
+
+  /* ---------- 공용 동작 조각 ---------- */
+  const tGunHide = () => A(tGun, [{ opacity:1, transform:'translate(-50%,-50%) translateZ(0px)' },{ opacity:0, transform:`translate(-50%,-50%) translateZ(${u(9)})` }], 320);
+  const tGunShow = () => A(tGun, [{ opacity:0, transform:`translate(-50%,-50%) translateZ(${u(9)})` },{ opacity:1, transform:'translate(-50%,-50%) translateZ(0px)' }], 380);
+  const FP_DOWN = () => `translate(-50%, ${view.clientHeight + 40}px) rotate(7deg)`, FP_UP = 'translate(-50%, 0px) rotate(0deg)';
+  const bigMz = () => Math.max(2.2, Math.min(view.clientWidth, view.clientHeight) * 1.2 / (26 * U));
+  const zoomIn = () => A(cam, [{ transform:'scale(1)' },{ transform:'scale(1.1)' }], 800);
+  const zoomOut = () => A(cam, [{ transform:'scale(1.1)' },{ transform:'scale(1)' }], 600);
+  const DG_HOLD = () => 'translate(-50%,-50%) rotate(-4deg)';
+  function dgSelf(){
+    const sawed = dGunSvg.classList.contains('sawed');
+    const L = (sawed ? 7.7 : 21.5), th = -70 * Math.PI / 180;
+    const mx = L * Math.cos(th), my = L * Math.sin(th);
+    return `translate(calc(-50% + ${u(-mx)}), calc(-50% + ${u(-5 - my)})) rotate(-70deg)`;
+  }
+  async function rack(){
+    Sound.pump();
+    [tGunSvg, dGunSvg, cuSvg].forEach(g => { g.classList.remove('racking'); void g.getBoundingClientRect(); g.classList.add('racking'); });
+    await wait(520);
+    [tGunSvg, dGunSvg, cuSvg].forEach(g => g.classList.remove('racking'));
+  }
+  /** 약실에서 탄피가 튕겨 나가 테이블 오른쪽에 떨어진다. reveal=true 면 카메라 쪽으로 크게 날아와 보여준다 */
+  async function eject(shell, reveal){
+    const from = centerOf(tGunSvg.querySelector('.port'));
+    const row = $('#spentRow').getBoundingClientRect();
+    const to = { x:row.left + Math.min(row.width - 10, $('#spentRow').children.length * 14 + 8), y:row.top + 8 };
+    const s = document.createElement('span'); s.className = 'shell flyShell ' + shell; document.body.appendChild(s);
+    const kf = reveal
+      ? [{ transform:`translate(${from.x}px,${from.y}px) scale(.6) rotate(0deg)` },
+         { transform:`translate(${innerWidth * .62}px,${innerHeight * .3}px) scale(4.2) rotate(380deg)`, offset:.35 },
+         { transform:`translate(${innerWidth * .62}px,${innerHeight * .33}px) scale(4) rotate(400deg)`, offset:.7 },
+         { transform:`translate(${to.x}px,${to.y}px) scale(.7) rotate(810deg)` }]
+      : [{ transform:`translate(${from.x}px,${from.y}px) scale(.7) rotate(0deg)` },
+         { transform:`translate(${(from.x + to.x) / 2 + 30}px,${Math.min(from.y, to.y) - u(10).replace('px','') * 1}px) scale(1.3) rotate(300deg)`, offset:.45 },
+         { transform:`translate(${to.x}px,${to.y}px) scale(.7) rotate(630deg)` }];
+    try { await A(s, kf, reveal ? 2100 : 650, 'cubic-bezier(.3,.6,.4,1)'); } finally { s.remove(); }
+    Sound.itemDrop(); addSpent(shell); decShells();
+  }
+  async function dealerKnock(){
+    const base = 'translateX(-50%)';
+    const hands = [hL, hR].map((h, i) => silent(A(h, [{ transform:'none', opacity:1 },{ transform:`translate(${i ? '' : '-'}${u(8)}, ${u(-6)}) rotate(${i ? 30 : -30}deg)`, opacity:.2, offset:.25 },{ transform:'none', opacity:1 }], 2300)));
+    await A(dealer, [
+      { transform:base, filter:'brightness(1)' },
+      { transform:`${base} translateY(${u(-3)}) scale(.84) rotate(-8deg)`, filter:'brightness(4) saturate(3)', offset:.06 },
+      { transform:`${base} translateY(${u(-1)}) scale(.6) rotate(-14deg)`, filter:'brightness(.04)', offset:.3 },
+      { transform:`${base} translateY(${u(-1)}) scale(.6) rotate(-14deg)`, filter:'brightness(.04)', offset:.68 },
+      { transform:base, filter:'brightness(1)' }], 2400, 'ease-out');
+    await Promise.all(hands);
+    dealer.style.transform = ''; dealer.style.filter = '';
+  }
+  async function dealerTakeGun(){
+    say('딜러가 산탄총을 집어 든다…');
+    dGun.style.transform = DG_HOLD();
+    await Promise.all([
+      A(hL, [{ transform:'none', opacity:1 },{ transform:`translate(${u(10)}, ${u(9)})`, opacity:0 }], 520),
+      A(hR, [{ transform:'none', opacity:1 },{ transform:`translate(${u(-10)}, ${u(9)})`, opacity:0 }], 520),
+      tGunHide(),
+      A(dGun, [{ opacity:0, transform:`translate(-50%,-50%) translateY(${u(8)}) rotate(0deg) scale(.9)` },{ opacity:1, transform:DG_HOLD() }], 620)
+    ]);
+    SFX.thunk();
+  }
+  async function dealerHesitate(){
+    dGun.classList.add('aim');
+    await A(dGun, [{ transform:DG_HOLD() },{ transform:'translate(-50%,-50%) rotate(-38deg)', offset:.3 },{ transform:'translate(-50%,-50%) rotate(-30deg)', offset:.5 },{ transform:'translate(-50%,-50%) rotate(8deg)', offset:.8 },{ transform:DG_HOLD() }], 1500, 'ease-in-out');
+    dGun.classList.remove('aim');
+  }
+  async function dealerPutGun(){
+    await Promise.all([
+      A(dGun, [{ opacity:1 },{ opacity:0, transform:`translate(-50%,-50%) translateY(${u(8)}) rotate(0deg) scale(.9)` }], 450),
+      tGunShow(),
+      A(hL, [{ opacity:0, transform:`translate(${u(10)}, ${u(9)})` },{ opacity:1, transform:'none' }], 600),
+      A(hR, [{ opacity:0, transform:`translate(${u(-10)}, ${u(9)})` },{ opacity:1, transform:'none' }], 600)
+    ]);
+    hL.style.transform = hR.style.transform = ''; hL.style.opacity = hR.style.opacity = '';
+  }
+  function resetPoses(){
+    RUNNING.forEach(a => { try { a.cancel(); } catch (e){} }); RUNNING.clear();
+    [tGun, dGun, fpGun, muzzle, dealer, hL, hR, cam, '#pCan', '#pCig', '#pCuffs', '#pWrists', '#dCan', '#dCig', '#dLens'].forEach(x => { const el = typeof x === 'string' ? $(x) : x; el.removeAttribute('style'); });
+    [fpGun, muzzle, dGun].forEach(e => e.classList.remove('aim'));
+    hb(false); fxCrack(false); dark(0); $('#haze').style.opacity = 0;
+    $('#closeup').className = ''; cuSvg.classList.remove('open');
+    dealer.classList.remove('grinning');
+    document.querySelectorAll('.smoke,.spark,.flyShell').forEach(e => e.remove());
+  }
+
+  /* ---------- 사격 시퀀스 ---------- */
+  async function shotPlayerAtDealer(e){
+    say('당신은 산탄총을 들어 딜러의 얼굴을 겨눈다…');
+    await Promise.all([tGunHide(), A(fpGun, [{ transform:FP_DOWN() },{ transform:FP_UP }], 760), zoomIn()]);
+    fpGun.classList.add('aim'); dealer.classList.add('watch');
+    Sound.heartbeat(.45); await wait(850); Sound.heartbeat(.6); await wait(700);
+    fpGun.classList.remove('aim');
+    let knock = null;
+    if (e.shell === 'live'){
+      Sound.gunshot(e.sawed); fire(fpGun); fxBlast(); fxFlash('rgba(255,230,200,.85)'); fxShake(e.damage > 1);
+      silent(A(fpGun, [{ transform:FP_UP },{ transform:`translate(-50%, ${u(9)}) rotate(5deg)`, offset:.14 },{ transform:`translate(-50%, ${u(2)}) rotate(1deg)` }], 700, 'ease-out'));
+      knock = silent(dealerKnock());
+      renderHp('dealer', e.hp, LV().maxHp, 'lose');
+      await wait(700);
+      say(e.damage > 1 ? '잘린 총열이 굉음을 토한다. 딜러 체력 -2.' : '실탄. 딜러가 어둠 속으로 튕겨 나간다. 체력 -1.');
+      await wait(900);
+    } else {
+      Sound.click(); dark(.55); say('…딸깍.');
+      silent(A(fpGun, [{ transform:FP_UP },{ transform:`translate(-50%, ${u(1)}) rotate(.5deg)`, offset:.2 },{ transform:FP_UP }], 300));
+      await wait(1300); dark(0);
+      say('공포탄. 딜러는 미동도 없다.'); await wait(600);
+    }
+    await Promise.all([A(fpGun, [{ transform:FP_DOWN() }], 560, 'ease-in'), zoomOut()]);
+    if (knock) await knock;
+    await tGunShow(); await rack(); await eject(e.shell);
+  }
+  async function shotPlayerAtSelf(e){
+    say('당신은 총구를 돌려 자신의 얼굴에 겨눈다…');
+    await Promise.all([tGunHide(), A(fpGun, [{ transform:FP_DOWN() },{ transform:`translate(-50%, ${u(18)}) rotate(0deg)` }], 520)]);
+    SFX.whoosh();
+    await Promise.all([
+      A(fpGun, [{ transform:`translate(-50%, ${u(18)}) rotate(0deg) scale(1)`, opacity:1 },{ transform:`translate(-50%, ${u(30)}) rotate(180deg) scale(.35)`, opacity:0 }], 650, 'ease-in'),
+      A(muzzle, [{ transform:`translate(-50%,-50%) translateY(${u(20)}) scale(.2) rotate(-140deg)`, opacity:0 },{ transform:`translate(-50%,-50%) translateY(${u(10)}) scale(${bigMz()}) rotate(0deg)`, opacity:1 }], 950, 'cubic-bezier(.3,.7,.2,1)')
+    ]);
+    fpGun.style.transform = FP_DOWN(); fpGun.style.opacity = '';
+    muzzle.classList.add('aim'); hb(true);
+    Sound.heartbeat(.55); await wait(760); Sound.heartbeat(.7); await wait(640); Sound.heartbeat(.85); await wait(520);
+    muzzle.classList.remove('aim');
+    if (e.shell === 'live') await hitPlayer(e, muzzle);
+    else await blankOnPlayer(e, true);
+    hb(false);
+    await A(muzzle, [{ opacity:0, transform:`translate(-50%,-50%) translateY(${u(20)}) scale(.3)` }], 500, 'ease-in');
+    await tGunShow(); await rack(); await eject(e.shell);
+  }
+  async function hitPlayer(e, gunEl){
+    Sound.gunshot(e.sawed); SFX.crack(); fire(gunEl); fxBlast(); fxFlash('rgba(210,0,0,.95)'); fxCrack(true); fxShake(true);
+    renderHp('player', e.hp, LV().maxHp, 'lose');
+    await wait(160); dark(.96); gunEl.style.opacity = 0;
+    await wait(1100); fxCrack(false); $('#dark').style.transition = 'opacity 1.2s'; dark(0);
+    say(e.damage > 1 ? '잘린 총열. 두 번 죽는 고통. 체력 -2.' : '실탄. 귀가 먹먹하다. 체력 -1.');
+    await wait(1200); $('#dark').style.transition = '';
+  }
+  async function blankOnPlayer(e, self){
+    Sound.click(); dark(.5); say('…딸깍.');
+    await wait(1250); dark(0); SFX.exhale(); hb(false);
+    say(self ? '공포탄. 숨을 몰아쉰다. 한 번 더 당신의 차례.' : '공포탄. 아직 살아 있다.');
+    await wait(900);
+  }
+  async function shotDealer(e){
+    await dealerTakeGun();
+    await dealerHesitate();
+    if (!e.self){
+      say('딜러가 총구를 당신의 얼굴에 겨눈다…');
+      await Promise.all([
+        A(dGun, [{ opacity:1 },{ opacity:0, transform:'translate(-50%,-50%) rotate(-4deg) scale(1.2)' }], 500),
+        A(muzzle, [{ transform:'translate(-50%,-50%) scale(.45)', opacity:0 },{ transform:`translate(-50%,-50%) translateY(${u(5)}) scale(${bigMz() * .62})`, opacity:1 }], 800, 'cubic-bezier(.3,.7,.2,1)')
+      ]);
+      muzzle.classList.add('aim'); hb(true);
+      Sound.heartbeat(.55); await wait(800); Sound.heartbeat(.75); await wait(650);
+      muzzle.classList.remove('aim');
+      if (e.shell === 'live') await hitPlayer(e, muzzle); else await blankOnPlayer(e, false);
+      hb(false);
+      await A(muzzle, [{ opacity:0, transform:'translate(-50%,-50%) scale(.45)' }], 450);
+      dGun.style.opacity = 1; dGun.style.transform = DG_HOLD();
+    } else {
+      say('딜러가 총구를 자기 턱 밑에 댄다…');
+      await A(dGun, [{ transform:DG_HOLD() },{ transform:dgSelf() }], 750);
+      dGun.classList.add('aim'); Sound.heartbeat(.5); await wait(900); dGun.classList.remove('aim');
+      if (e.shell === 'live'){
+        Sound.gunshot(e.sawed); fire(dGunSvg); fxBlast(); fxFlash('rgba(255,220,200,.8)'); fxShake(e.damage > 1);
+        renderHp('dealer', e.hp, LV().maxHp, 'lose');
+        silent(A(dGun, [{ opacity:1, transform:dgSelf() },{ opacity:0, transform:`translate(-50%,-50%) translateY(${u(10)}) rotate(40deg)` }], 700, 'ease-out'));
+        await dealerKnock();
+        say(e.damage > 1 ? '딜러가 스스로를 날려버렸다. 체력 -2.' : '실탄. 딜러가 스스로를 쐈다. 체력 -1.');
+        await wait(500);
+        dGun.style.opacity = 0;
+      } else {
+        Sound.click(); dark(.4); say('…딸깍.'); await wait(900); dark(0);
+        dealer.classList.add('grinning'); SFX.chuckle(); say('공포탄. 딜러가 웃는다. 한 번 더 딜러의 차례.');
+        await wait(1000); dealer.classList.remove('grinning');
+        await A(dGun, [{ transform:DG_HOLD() }], 500);
+      }
+    }
+    await dealerPutGun();
+    await rack(); await eject(e.shell);
+  }
+
+  /* ---------- 아이템 시퀀스 ---------- */
+  async function closeupOpen(mode, viewBox){
+    cuSvg.setAttribute('viewBox', viewBox);
+    const c = $('#closeup'); c.className = 'show ' + mode;
+    await A(c, [{ opacity:0 },{ opacity:1 }], 350);
+  }
+  async function closeupClose(){
+    const c = $('#closeup');
+    await A(c, [{ opacity:1 },{ opacity:0 }], 350);
+    c.className = ''; c.removeAttribute('style'); $('#cuCaption').textContent = ''; cuSvg.classList.remove('open');
+  }
+  async function itemMagnifier(e){
+    if (e.actor === 'player'){
+      say('약실을 살짝 열어 안을 훔쳐본다…');
+      cuSvg.querySelector('.peek').setAttribute('fill', e.reveal === 'live' ? '#d0242c' : '#3c66a8');
+      await closeupOpen('mag', '118 8 100 60');
+      Sound.magnifier(); await wait(300);
+      cuSvg.classList.add('open'); SFX.thunk(); await wait(650);
+      const cap = $('#cuCaption'); cap.className = e.reveal; cap.textContent = '약실: ' + (e.reveal === 'live' ? '실탄' : '공포탄');
+      await wait(1500);
+      cuSvg.classList.remove('open'); await wait(300);
+      await closeupClose();
+      say('약실엔 ' + (e.reveal === 'live' ? '실탄' : '공포탄') + '이 있다.');
+    } else {
+      say('딜러가 돋보기를 들고 약실을 들여다본다…');
+      const L = $('#dLens');
+      await A(L, [{ opacity:0, transform:`translate(${u(12)}, ${u(-6)}) rotate(20deg)` },{ opacity:1, transform:'translate(0,0) rotate(0deg)' }], 600);
+      Sound.magnifier();
+      await A(L, [{ transform:'translate(0,0)' },{ transform:`translate(${u(-2)}, ${u(.5)})` },{ transform:`translate(${u(1)}, 0)` },{ transform:'translate(0,0)' }], 1100, 'ease-in-out');
+      dealer.classList.add('grinning'); SFX.chuckle(); say('…딜러가 조용히 웃는다.');
+      await wait(700);
+      await A(L, [{ opacity:1 },{ opacity:0, transform:`translate(${u(12)}, ${u(-6)}) rotate(20deg)` }], 450);
+      dealer.classList.remove('grinning');
+    }
+  }
+  async function itemBeer(e){
+    const mine = e.actor === 'player';
+    const can = mine ? $('#pCan') : $('#dCan');
+    say(mine ? '맥주 캔을 딴다.' : '딜러가 맥주 캔을 딴다.');
+    if (mine){
+      await A(can, [{ opacity:1, transform:`translateY(${u(40)}) rotate(8deg)` },{ opacity:1, transform:`translateY(${u(-6)}) rotate(0deg)` }], 600);
+      SFX.canOpen(); await wait(450);
+      Sound.beer();
+      await A(can, [{ transform:`translateY(${u(-6)}) rotate(0deg) scale(1)` },{ transform:`translate(${u(-8)}, ${u(-30)}) rotate(-140deg) scale(2.2)`, opacity:1, offset:.6 },{ transform:`translate(${u(-8)}, ${u(-32)}) rotate(-150deg) scale(2.3)`, opacity:0 }], 1500, 'ease-in-out');
+    } else {
+      await A(can, [{ opacity:0, transform:`translateY(${u(6)})` },{ opacity:1, transform:'none' }], 450);
+      SFX.canOpen(); await wait(350); Sound.beer();
+      await A(can, [{ transform:'none' },{ transform:`translate(${u(-11)}, ${u(-3)}) rotate(-110deg)`, offset:.5 },{ transform:`translate(${u(-11)}, ${u(-3)}) rotate(-120deg)`, opacity:1, offset:.85 },{ transform:`translate(${u(-4)}, ${u(4)}) rotate(0deg)`, opacity:0 }], 1600, 'ease-in-out');
+    }
+    can.removeAttribute('style');
+    say('펌프를 당긴다 — 철컥.');
+    await rack();
+    await eject(e.ejected, true);
+    say('배출된 탄: ' + (e.ejected === 'live' ? '실탄' : '공포탄') + '.');
+    await wait(500);
+  }
+  async function itemSaw(e){
+    say((e.actor === 'player' ? '당신은' : '딜러가') + ' 톱을 들어 총열을 잘라낸다…');
+    await closeupOpen('saw', '200 -40 240 140');
+    Sound.saw();
+    const pt = cuSvg.querySelector('.sawPoint');
+    for (let i = 0; i < 7; i++){ const r = pt.getBoundingClientRect(); sparks(r.left, r.top, 7); await wait(150); }
+    const tip = cuSvg.querySelector('.tip');
+    SFX.tipFall();
+    await A(tip, [{ transform:'translate(0,0) rotate(0deg)' },{ transform:'translate(26px,120px) rotate(28deg)', opacity:0 }], 650, 'cubic-bezier(.5,0,.8,.6)');
+    tip.removeAttribute('style');
+    setSawed(true);
+    $('#cuCaption').className = ''; $('#cuCaption').textContent = '다음 실탄 피해 ×2';
+    await wait(800);
+    await closeupClose();
+    renderStatus(e.actor, { ...LV().players[e.actor], saw:true }, false);
+  }
+  async function itemCuffs(e){
+    const c = $('#pCuffs');
+    if (e.target === 'dealer'){
+      say('딜러의 손목에 수갑을 채운다.');
+      const hand = centerOf(hL), cr = camRect();
+      const tx = hand.x - cr.left - cr.width / 2, ty = hand.y - cr.top - cr.height / 2;
+      SFX.whoosh();
+      await A(c, [{ opacity:1, transform:`translate(-50%, ${u(45)}) scale(1.6) rotate(-20deg)` },{ opacity:1, transform:`translate(calc(-50% + ${tx}px), calc(-50% + ${ty}px)) scale(.6) rotate(10deg)` }], 700, 'cubic-bezier(.3,.7,.3,1)');
+      c.removeAttribute('style');
+      Sound.cuffs(); hL.classList.add('cuffed'); hR.classList.add('cuffed');
+      hL.classList.add('rattle'); hR.classList.add('rattle'); await wait(1000); hL.classList.remove('rattle'); hR.classList.remove('rattle');
+      say('딜러는 다음 턴을 건너뛴다.');
+    } else {
+      say('딜러가 당신의 손목에 수갑을 채운다.');
+      const w = $('#pWrists');
+      await A(w, [{ opacity:0, transform:`translate(-50%, ${u(30)})` },{ opacity:1, transform:'translate(-50%, 0)' }], 500);
+      SFX.whoosh();
+      await A(c, [{ opacity:1, transform:`translate(-50%, ${u(-28)}) scale(.5)` },{ opacity:1, transform:`translate(-50%, ${u(16)}) scale(1.5)` }], 650, 'cubic-bezier(.3,.7,.3,1)');
+      c.removeAttribute('style'); Sound.cuffs(); w.classList.add('cuffed');
+      await A(w, [{ transform:'translate(-50%,0)' },{ transform:`translate(calc(-50% + 4px), -3px)` },{ transform:'translate(-50%,0)' },{ transform:`translate(calc(-50% - 4px), -2px)` },{ transform:'translate(-50%,0)' }], 700);
+      await wait(400);
+      await A(w, [{ opacity:1 },{ opacity:0, transform:`translate(-50%, ${u(30)})` }], 450);
+      w.removeAttribute('style');
+      say('당신은 다음 턴을 건너뛴다.');
+    }
+    renderStatus(e.target, { cuffed:true }, false);
+  }
+  async function itemCig(e){
+    const mine = e.actor === 'player';
+    const cig = mine ? $('#pCig') : $('#dCig');
+    say(mine ? '담배에 불을 붙인다.' : '딜러가 담배에 불을 붙인다.');
+    const ember = cig.querySelector('.ember');
+    if (mine) await A(cig, [{ opacity:0, transform:`translateY(${u(20)}) rotate(-25deg)` },{ opacity:1, transform:`translateY(${u(-4)}) rotate(-18deg) scale(1.2)` }], 600);
+    else await A(cig, [{ opacity:0, transform:`translateY(${u(4)})` },{ opacity:1, transform:'none' }], 450);
+    Sound.cigarette();
+    ember.style.filter = 'brightness(2.4) drop-shadow(0 0 8px #ff3000)';
+    if (!mine) dealer.style.filter = 'brightness(1.4) sepia(.6) hue-rotate(-20deg)';
+    await wait(900);
+    ember.style.filter = '';
+    const r = centerOf(ember), cr = camRect();
+    smoke(r.x - cr.left, r.y - cr.top, 7);
+    if (mine){ $('#haze').style.opacity = .8; }
+    await wait(700);
+    if (e.healed){ renderHp(e.actor, e.hp, LV().maxHp, 'gain'); say(mine ? '연기가 폐를 채운다. 체력 +1.' : '딜러의 체력 +1.'); }
+    else say('연기만 피어오른다. 이미 체력이 가득하다.');
+    await wait(900);
+    await A(cig, [{ opacity:1 },{ opacity:0 }], 500);
+    cig.removeAttribute('style'); dealer.style.filter = ''; $('#haze').style.opacity = 0;
+  }
+
+  /* ---------- 이벤트 재생 ---------- */
+  async function playEvent(e){
+    switch (e.t){
+      case 'roundStart': {
+        resetPoses(); setTurn(null); renderSpent([]); setSawed(false); $('#endScreen').className = 'overlay';
+        renderHp('player', e.hp, e.hp); renderHp('dealer', e.hp, e.hp);
+        renderItems('player', []); renderItems('dealer', []);
+        renderStatus('player', {}, false); renderStatus('dealer', {}, false);
+        Sound.boom();
+        await showBanner('ROUND ' + ROMAN[e.round], '체력 ' + e.hp + ' · ' + (e.itemsPerLoad ? '로드마다 아이템 ' + e.itemsPerLoad + '개' : '아이템 없음') + (e.round === 3 ? ' · 체력 2 이하에서 전선 절단' : ''), 2200);
+        break;
+      }
+      case 'load': {
+        renderSpent([]); setSawed(false); renderStatus('player', {}, false); renderStatus('dealer', {}, false);
+        say('딜러가 탄을 테이블에 늘어놓는다.');
+        const ln = $('#lineup'); ln.innerHTML = '';
+        const list = Array(e.live).fill('live').concat(Array(e.blank).fill('blank'));
+        const els = list.map((x, i) => { const s = document.createElement('span'); s.className = 'tshell ' + x; s.style.left = `calc(50% + ${(i - (list.length - 1) / 2) * 3.2} * var(--u))`; s.style.top = `calc(var(--u) * 7)`; s.style.opacity = 0; ln.appendChild(s); return s; });
+        for (const s of els){ Sound.itemDrop(); silent(A(s, [{ opacity:0, transform:`translateZ(${u(8)})` },{ opacity:1, transform:'translateZ(0px)' }], 260, 'cubic-bezier(.2,1.4,.4,1)')); await wait(130); }
+        const bc = $('#bigCount'); bc.innerHTML = '<span class="live">실탄 ' + e.live + '</span> · <span class="blank">공포탄 ' + e.blank + '</span><small>순서는 알 수 없다</small>'; bc.classList.add('show');
+        await wait(1700);
+        say('하나씩, 약실로.');
+        for (const s of els){
+          Sound.loadShell();
+          silent(A(s, [{ opacity:1, transform:'translateZ(0px) scale(1)' },{ left:'45.8%', top:`calc(var(--u) * 14.4)`, opacity:0, transform:`translateZ(${u(2)}) scale(.55)` }], 300, 'ease-in'));
+          await wait(170);
+        }
+        await wait(250); ln.innerHTML = ''; bc.classList.remove('show');
+        setLoadInfo({ live:e.live, blank:e.blank }, e.live + e.blank, e.loadNo);
+        say('철컥 — 착.'); await rack();
+        break;
+      }
+      case 'items': {
+        renderItems(e.who, e.items, e.added.length);
+        e.added.forEach((_, i) => Sound.itemDrop(i * .09));
+        if (e.dropped && e.who === 'player') toast('슬롯이 가득 차 아이템 ' + e.dropped + '개를 받지 못했다. (최대 8칸)');
+        await wait(550);
+        break;
+      }
+      case 'turn': {
+        setTurn(e.who);
+        if (e.who === 'dealer') say(['…', '딜러가 당신을 빤히 바라본다.', '딜러가 배출된 탄피를 하나씩 센다.', '딜러의 숨소리가 들린다.'][Math.floor(Math.random() * 4)]);
+        await wait(220);
+        break;
+      }
+      case 'shoot': {
+        if (e.actor === 'player') await (e.self ? shotPlayerAtSelf(e) : shotPlayerAtDealer(e));
+        else await shotDealer(e);
+        setSawed(false);
+        renderStatus(e.actor, { ...LV().players[e.actor], saw:false }, false);
+        await wait(200);
+        break;
+      }
+      case 'item': {
+        renderItems(e.actor, e.items);
+        if (e.item === 'magnifier') await itemMagnifier(e);
+        else if (e.item === 'beer') await itemBeer(e);
+        else if (e.item === 'saw') await itemSaw(e);
+        else if (e.item === 'cuffs') await itemCuffs(e);
+        else if (e.item === 'cigarette') await itemCig(e);
+        await wait(250);
+        break;
+      }
+      case 'skip': {
+        Sound.cuffs();
+        if (e.who === 'dealer'){
+          say('딜러는 수갑에 묶여 몸부림친다. 턴을 건너뛴다.');
+          hL.classList.add('rattle'); hR.classList.add('rattle'); await wait(1000);
+          hL.classList.remove('rattle', 'cuffed'); hR.classList.remove('rattle', 'cuffed');
+        } else {
+          say('당신은 수갑에 묶여 아무것도 할 수 없다.');
+          const w = $('#pWrists'); w.classList.add('cuffed');
+          await A(w, [{ opacity:0, transform:`translate(-50%, ${u(30)})` },{ opacity:1, transform:'translate(-50%,0)' }], 400);
+          await A(w, [{ transform:'translate(-50%,0)' },{ transform:'translate(calc(-50% + 5px),-4px)' },{ transform:'translate(-50%,0)' },{ transform:'translate(calc(-50% - 5px),-3px)' },{ transform:'translate(-50%,0)' }], 600);
+          SFX.thunk(); w.classList.remove('cuffed'); say('수갑이 풀렸다.');
+          await A(w, [{ opacity:1 },{ opacity:0, transform:`translate(-50%, ${u(30)})` }], 450); w.removeAttribute('style');
+        }
+        renderStatus(e.who, { cuffBroken:true }, false);
+        await wait(400);
+        break;
+      }
+      case 'roundWin': {
+        setTurn(null); Sound.lose();
+        await A(dealer, [{ opacity:1, transform:'translateX(-50%)' },{ opacity:.12, transform:`translateX(-50%) translateY(${u(5)}) scale(.92)` }], 1200);
+        say('딜러의 심장이 멈췄다… 제세동기가 울린다.');
+        await wait(800); Sound.boom(); fxFlash('rgba(200,230,255,.85)');
+        await A(dealer, [{ opacity:1, transform:'translateX(-50%)' }], 700);
+        dealer.removeAttribute('style'); dealer.classList.add('grinning');
+        await wait(600);
+        showEnd('win', 'ROUND ' + ROMAN[e.round] + ' 생존', '딜러가 다시 숨을 쉰다. 계약은 끝나지 않았다.', '다음 라운드로', () => { dealer.classList.remove('grinning'); dispatchAction({ type:'NEXT_ROUND' }); });
+        break;
+      }
+      case 'roundEnd': {
+        setTurn(null);
+        const win = e.winner === 'player';
+        if (win){ Sound.lose(); await A(dealer, [{ opacity:1, transform:'translateX(-50%)' },{ opacity:.12, transform:`translateX(-50%) translateY(${u(5)}) scale(.92)` }], 1100); }
+        else { Sound.lose(); dark(.9); await wait(1300); dark(0); }
+        dealer.removeAttribute('style');
+        showEnd(win ? 'win' : 'lose', 'ROUND ' + ROMAN[e.round] + (win ? ' 승리' : ' 패배'), '전적 ' + e.wins.player + ' : ' + e.wins.dealer + ' — 두 판을 먼저 이기는 쪽이 산다.', '다음 라운드로', () => dispatchAction({ type:'NEXT_ROUND' }));
+        break;
+      }
+      case 'matchOver': {
+        setTurn(null);
+        const win = e.winner === 'player';
+        if (win){ await A(dealer, [{ opacity:1 },{ opacity:0, transform:`translateX(-50%) translateY(${u(8)}) scale(.85)` }], 1400); Sound.win(); }
+        else { Sound.lose(); dark(.9); await wait(1500); dark(0); }
+        dealer.removeAttribute('style');
+        showEnd(win ? 'win' : 'lose', win ? '계약 완료 — 승리' : '당신은 죽었다', '최종 전적 ' + e.wins.player + ' : ' + e.wins.dealer + '. 같은 방에서 다시 붙을 수 있다.', '재대결', () => dispatchAction({ type:'REMATCH' }));
+        break;
+      }
+      case 'playerDown': {
+        setTurn(null); Sound.lose(); dark(.94); await wait(1700);
+        Sound.boom(); fxFlash('rgba(200,230,255,.9)'); fxShake(true); await wait(600); dark(.6);
+        showEnd('lose', '심장이 멈췄다', 'ROUND ' + ROMAN[e.round] + '에서 쓰러졌다. 제세동기가 당신을 억지로 깨운다. 계약은 처음부터 다시 시작된다.', '다시 테이블로', () => { dark(0); dispatchAction({ type:'REVIVE' }); });
+        break;
+      }
+      case 'gameOver': {
+        setTurn(null); Sound.lose(); dark(.9); await wait(1600);
+        showEnd('lose', '당신은 죽었다', '전선이 끊긴 제세동기는 더 이상 당신을 깨우지 못한다. 계약서의 서명이 피로 번진다.', '다시 서명하기', () => newGame(playerName));
+        dark(0);
+        break;
+      }
+      case 'victory': {
+        setTurn(null);
+        await A(dealer, [{ opacity:1 },{ opacity:0, transform:`translateX(-50%) translateY(${u(8)}) scale(.85)` }], 1600);
+        Sound.win();
+        showEnd('win', '계약 완료', '세 번의 라운드를 살아남았다. ' + playerName + ', 철문이 열린다. 뒤돌아보지 마라.', '새 계약', () => newGame(playerName));
+        break;
+      }
+    }
+  }
+  async function showBanner(title, sub, ms){
+    const b = $('#banner'); b.querySelector('h2').textContent = title; b.querySelector('p').textContent = sub || '';
+    b.classList.add('show'); await wait(ms); b.classList.remove('show');
+  }
+  function showEnd(kind, title, text, btn, onClick){
+    const e = $('#endScreen'); e.className = 'overlay show ' + kind;
+    e.querySelector('h2').textContent = title; e.querySelector('p').textContent = text;
+    const b = $('#endBtn'); b.textContent = btn; b.onclick = () => { e.className = 'overlay'; onClick(); };
+    setTimeout(() => b.focus(), 50);
+  }
+
+  /* ---------- 추가 합성음 ---------- */
+  const SFX = {
+    exhale(){ Sound.noise({ dur:1.5, type:'lowpass', freq:900, freqEnd:250, peak:.2, a:.35 }); },
+    crack(){ for (let i = 0; i < 7; i++) Sound.noise({ t:i * .022, dur:.07, type:'highpass', freq:2500 + i * 600, peak:.55, a:.001 }); Sound.tone({ freq:5200, dur:.5, type:'triangle', peak:.05 }); },
+    chuckle(){ [0, .17, .34, .5].forEach((t, i) => Sound.tone({ t, freq:96 - i * 4, freqEnd:76, dur:.12, type:'sawtooth', peak:.07 })); },
+    whoosh(){ Sound.noise({ dur:.4, freq:500, freqEnd:2200, q:.7, peak:.25, a:.12 }); },
+    thunk(){ Sound.tone({ freq:150, freqEnd:60, dur:.12, peak:.4 }); Sound.noise({ dur:.06, freq:900, q:2, peak:.3 }); },
+    canOpen(){ Sound.noise({ dur:.05, freq:3000, q:3, peak:.5, a:.001 }); Sound.noise({ t:.04, dur:.35, type:'highpass', freq:4000, peak:.35, a:.005 }); },
+    tipFall(){ Sound.tone({ freq:900, dur:.3, type:'triangle', peak:.07 }); Sound.tone({ t:.4, freq:200, freqEnd:90, dur:.1, peak:.35 }); Sound.noise({ t:.4, dur:.08, freq:2500, q:3, peak:.35 }); }
+  };
+
+
+  /* ==========================================================================
+   * 5) Net — Socket.IO 1:1 온라인 (서버 권위 모델)
+   * --------------------------------------------------------------------------
+   *  - 서버(server.js)가 GameEngine 을 돌리고, 좌석별로 filterEvent/viewFor 로 가린 결과만 보낸다.
+   *  - 방 만든 사람 = 엔진 좌석 'player', 들어온 사람 = 'dealer'.
+   *    'dealer' 좌석의 화면은 좌석을 뒤집어(swap) 자기를 'player' 로 보고 같은 연출 코드를 쓴다.
+   *  - 클라이언트 → 서버: create / join / rejoin / act / leave
+   *  - 서버 → 클라이언트: room / opp / ev / sync / err / gone
+   *  - 연결이 끊기면 Socket.IO 가 자동 재접속하고, rejoin(code, token)으로 좌석을 되찾는다.
+   * ========================================================================== */
+  const Net = (() => {
+    const api = { pending:false, broadcast(){} };
+    let sock = null, code = '', seat = null, token = '', inGame = false, pendT = 0;
+    const swap = o => JSON.parse(JSON.stringify(o).replace(/"(player|dealer)"/g, (m, x) => x === 'player' ? '"dealer"' : '"player"'));
+    const conv = o => seat === 'dealer' ? swap(o) : o;
+    const status = t => { $('#netStatus').textContent = t; };
+    function enterGame(){
+      if (inGame) return;
+      inGame = true; MODE = 'guest'; resetLocal(); closeTitle();
+      say('상대가 들어왔다. 계약이 시작된다…');
+    }
+    api.init = () => {
+      const ok = typeof window.io === 'function';
+      $('#btnOnline').disabled = !ok;
+      $('#onlineNote').textContent = ok ? '방을 만들거나 친구에게 받은 코드로 들어가라.' : '온라인 서버에 연결되지 않은 화면이다. 혼자 하기만 가능하다.';
+      if (!ok) return;
+      sock = window.io({ autoConnect:false, transports:['websocket', 'polling'] });
+      sock.on('connect', () => { if (code && token) sock.emit('rejoin', { code, token }); });
+      sock.on('disconnect', () => { if (inGame) toast('서버 연결이 끊겼다. 재접속 중…'); });
+      sock.on('connect_error', () => status('서버에 연결할 수 없다. 잠시 후 다시 시도하라 (무료 서버는 깨어나는 데 30초쯤 걸린다).'));
+      sock.on('room', d => {
+        code = d.code; seat = d.seat; token = d.token;
+        if (seat === 'player' && !d.oppName){ $('#codeShow').textContent = code.toUpperCase(); status('이 코드를 상대에게 알려주고 기다려라…'); }
+        if (d.oppName) enterGame();
+      });
+      sock.on('opp', d => {
+        if (d.online){ $('#netLost').className = 'overlay'; if (!inGame) enterGame(); else toast(String(d.name || '상대') + ' 재접속'); }
+        else if (inGame) showLost(d.left ? '상대가 방을 나갔다' : '상대 연결이 끊겼다', d.left ? '이 대결은 끝났다.' : '같은 화면으로 돌아오면 이어서 할 수 있다 (10분 동안 방이 유지된다).', '타이틀로', api.quitToTitle);
+      });
+      sock.on('ev', d => {
+        if (!inGame) enterGame();
+        for (const e of d.ev || []) eventQueue.push(conv(e));
+        if (d.view) localView = conv(d.view);
+        api.pending = false; clearTimeout(pendT);
+        pump();
+      });
+      sock.on('sync', d => {
+        if (!inGame) enterGame();
+        eventQueue.length = 0; localView = conv(d.view); api.pending = false;
+        if (!pumping) render();
+      });
+      sock.on('err', d => {
+        api.pending = false; clearTimeout(pendT);
+        const msg = String(d && d.msg || '거부됨').slice(0, 80);
+        if (d && d.lobby) status(msg); else { toast(msg); Sound.deny(); updateControls(); }
+      });
+      sock.on('gone', () => { if (inGame) showLost('방이 사라졌다', '서버에서 방이 정리되었다.', '타이틀로', api.quitToTitle); else status('방을 찾을 수 없다.'); code = token = ''; });
+    };
+    const ensure = () => { if (!sock.connected){ status('서버에 연결 중…'); sock.connect(); } };
+    api.host = () => { if (!sock) return; api.leave(); ensure(); sock.emit('create', { name:playerName }); };
+    api.join = raw => {
+      if (!sock) return;
+      const c = String(raw || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 6);
+      if (c.length < 4){ status('방 코드 4자리를 입력하라.'); return; }
+      api.leave(); ensure(); status('방에 들어가는 중…');
+      sock.emit('join', { code:c, name:playerName });
+    };
+    api.sendAction = a => {
+      if (!sock || !inGame) return false;
+      const turnAct = a.type === 'SHOOT' || a.type === 'USE_ITEM';
+      if (turnAct){
+        if (api.pending) return false;
+        api.pending = true; updateControls(); clearTimeout(pendT);
+        pendT = setTimeout(() => { api.pending = false; updateControls(); }, 6000);
+      }
+      sock.emit('act', { a:{ type:a.type, target:a.target, index:a.index } });
+      return true;
+    };
+    api.leave = () => {
+      if (sock && code) sock.emit('leave');
+      code = token = ''; seat = null; inGame = false; api.pending = false; clearTimeout(pendT);
+      $('#codeShow').textContent = '';
+    };
+    api.quitToTitle = () => {
+      api.leave(); MODE = 'solo'; resetLocal();
+      gameState = GameEngine.createState({ playerName });
+      $('#netLost').className = 'overlay';
+      $('#signForm').classList.remove('signed');
+      const t = $('#title'); t.style.opacity = ''; t.classList.add('show');
+      $('#lobby').hidden = false; status('');
+    };
+    return api;
+  })();
+  function closeTitle(){
+    const t = $('#title'); if (!t.classList.contains('show')) return;
+    t.style.transition = 'opacity .8s'; t.style.opacity = 0;
+    setTimeout(() => { t.classList.remove('show'); t.style.opacity = ''; }, 800);
+  }
+  function showLost(title, text, btn, fn){
+    const e = $('#netLost'); e.className = 'overlay show';
+    e.querySelector('h2').textContent = title; e.querySelector('p').textContent = text;
+    const b = $('#netLostBtn'); b.textContent = btn; b.onclick = () => { e.className = 'overlay'; fn(); };
+  }
+  const takeName = () => { playerName = ($('#nameInput').value.trim().toUpperCase() || 'PLAYER').slice(0, 10); };
+  $('#btnOnline').addEventListener('click', () => { Sound.init(); $('#lobby').hidden = false; $('#codeInput').focus(); });
+  $('#btnLobbyBack').addEventListener('click', () => { Net.leave(); $('#lobby').hidden = true; $('#netStatus').textContent = ''; });
+  $('#btnHost').addEventListener('click', () => { Sound.init(); takeName(); Net.host(); });
+  $('#btnJoin').addEventListener('click', () => { Sound.init(); takeName(); Net.join($('#codeInput').value); });
+  $('#codeInput').addEventListener('keydown', ev => { if (ev.key === 'Enter'){ ev.preventDefault(); $('#btnJoin').click(); } });
+  Net.init();
+
+  /* ---------- 입력 ---------- */
+  function shoot(target){ if (canAct()) dispatchAction({ type:'SHOOT', actor:'player', target }); }
+  function onItem(i){ if (canAct()) dispatchAction({ type:'USE_ITEM', actor:'player', index:i }); }
+  $('#btnShootDealer').addEventListener('click', () => shoot('opponent'));
+  $('#btnShootSelf').addEventListener('click', () => shoot('self'));
+  const openRules = () => { $('#modal').classList.add('show'); $('#btnCloseRules').focus(); };
+  const closeRules = () => $('#modal').classList.remove('show');
+  $('#btnRules').addEventListener('click', openRules); $('#btnRules2').addEventListener('click', openRules);
+  $('#btnCloseRules').addEventListener('click', closeRules);
+  $('#modal').addEventListener('click', ev => { if (ev.target.id === 'modal') closeRules(); });
+  function toggleMute(){ Sound.init(); Sound.setMuted(!Sound.muted); $('#btnMute').textContent = Sound.muted ? '소리 꺼짐' : '소리 켜짐'; }
+  $('#btnMute').addEventListener('click', toggleMute);
+  $('#btnRestart').addEventListener('click', () => {
+    if ($('#title').classList.contains('show')) return;
+    Sound.init();
+    if (MODE === 'solo') newGame(playerName); else Net.quitToTitle();
+  });
+  $('#signForm').addEventListener('submit', ev => {
+    ev.preventDefault();
+    if ($('#signForm').classList.contains('signed')) return;
+    Sound.init(); Sound.sign();
+    playerName = ($('#nameInput').value.trim().toUpperCase() || 'PLAYER').slice(0, 10);
+    $('#signScrawl').textContent = playerName; $('#signForm').classList.add('signed');
+    const t = $('#title');
+    setTimeout(() => { t.style.transition = 'opacity 1.2s'; t.style.opacity = 0; }, 900);
+    setTimeout(() => { t.classList.remove('show'); t.style.opacity = ''; newGame(playerName); }, 2100);
+  });
+  document.addEventListener('keydown', ev => {
+    if (ev.target.tagName === 'INPUT') return;
+    if (ev.key === 'Escape'){ closeRules(); return; }
+    const k = ev.key.toLowerCase();
+    if (k === 'm'){ toggleMute(); return; }
+    if ($('#modal').classList.contains('show')) return;
+    if (k === 'd') shoot('opponent'); else if (k === 's') shoot('self'); else if (/^[1-8]$/.test(k)) onItem(+k - 1);
+  });
+  function resetLocal(){
+    session++; pumping = false; dealerPending = false; eventQueue.length = 0; localView = null;
+    resetPoses(); ['#banner','#endScreen','#netLost'].forEach(s => $(s).className = 'overlay'); say('');
+  }
+  function newGame(name){
+    if (MODE !== 'solo'){ Net.leave(); }
+    MODE = 'solo'; resetLocal();
+    gameState = GameEngine.createState({ playerName:name });
+    dispatchAction({ type:'START_GAME', name });
+  }
+  function hostStart(oppName){
+    MODE = 'host'; resetLocal();
+    gameState = GameEngine.createState({ playerName, mode:'pvp' });
+    dispatchAction({ type:'START_GAME', name:playerName, oppName });
+  }
+
+  /* ---------- 앰비언트: 그레인 / 형광등 깜빡임 / 심장박동 ---------- */
+  const gc = $('#grain'), gx = gc.getContext('2d'); gc.width = 160; gc.height = 100;
+  const img = gx.createImageData(160, 100);
+  setInterval(() => { const d = img.data; for (let i = 0; i < d.length; i += 4){ const v = Math.random() * 255 | 0; d[i] = d[i+1] = d[i+2] = v; d[i+3] = 255; } gx.putImageData(img, 0, 0); }, 70);
+  const shadeEl = $('#shade'), lamp = $('#lamp');
+  (function flicker(){
+    const seq = Math.random() < .3 ? [.75,.1,.6,.2,.85,0] : [.45,0,.3,0]; let i = 0;
+    (function step(){
+      if (i >= seq.length){ shadeEl.style.opacity = 0; lamp.classList.remove('off'); return; }
+      shadeEl.style.opacity = seq[i]; lamp.classList.toggle('off', seq[i] > .4); if (seq[i] > .4) Sound.buzz();
+      i++; setTimeout(step, 40 + Math.random() * 90);
+    })();
+    setTimeout(flicker, 1500 + Math.random() * 5000);
+  })();
+  (function heart(){
+    let next = 1400;
+    const lv = LV();
+    if (lv.phase === 'playing' && !$('#hbVig').classList.contains('on')){
+      const p = lv.players.player, r = lv.maxHp ? p.hp / lv.maxHp : 1;
+      Sound.heartbeat(.12 + (1 - r) * .3); next = 1350 - (1 - r) * 650;
+    }
+    setTimeout(heart, next);
+  })();
+
+  renderItems('player', []); renderItems('dealer', []);
+  setTimeout(() => $('#nameInput').focus(), 300);
+}
+</script>
+</body>
+</html>
