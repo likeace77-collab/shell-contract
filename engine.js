@@ -517,7 +517,8 @@ const MPBot = {
     const p = known === 'live' ? 1 : known === 'blank' ? 0 : liveLeft / n;
     const idx = k => me.items.indexOf(k);
     const use = (k, extra) => ({ type:'USE_ITEM', actor:me.id, index:idx(k), ...(extra || {}) });
-    const weakest = opps.slice().sort((a, b) => a.hp - b.hp || b.items.length - a.items.length)[0];
+    // 쏠 상대는 살아 있는 상대 중 무작위 1명 (체력 낮은 사람만 노리지 않는다)
+    const target = opps[Math.floor(rnd() * opps.length)];
     const shoot = t => ({ type:'SHOOT', actor:me.id, target:t });
     if (idx('cigarette') >= 0 && me.hp < v.maxHp) return use('cigarette');
     if (!known && idx('magnifier') >= 0) return use('magnifier');
@@ -527,9 +528,9 @@ const MPBot = {
     if (p < 1 && p <= .5 && n >= 2 && idx('beer') >= 0) return use('beer');
     if (p >= .5){
       const free = opps.filter(o => !o.jammed);
-      if (idx('jammer') >= 0 && free.length > 1){ const t = free.find(o => o.id !== weakest.id) || free[0]; return use('jammer', { target:t.id }); }
-      if (idx('saw') >= 0 && !me.saw && (p === 1 || (p >= .66 && weakest.hp <= 2))) return use('saw');
-      if (p > .5 || rnd() < .5) return shoot(weakest.id);
+      if (idx('jammer') >= 0 && free.length > 1){ const others = free.filter(o => o.id !== target.id), t = others[Math.floor(rnd() * others.length)] || free[0]; return use('jammer', { target:t.id }); }
+      if (idx('saw') >= 0 && !me.saw && (p === 1 || (p >= .66 && target.hp <= 2))) return use('saw');
+      if (p > .5 || rnd() < .5) return shoot(target.id);
     }
     return shoot(me.id);
   }
