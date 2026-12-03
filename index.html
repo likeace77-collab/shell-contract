@@ -563,7 +563,7 @@ kbd{border:1px solid #555;border-radius:3px;padding:0 4px;font-size:12px;backgro
       <li>3라운드. 라운드마다 체력 2~6 랜덤(전원 동일), 마지막까지 살아남은 사람이 라운드 승리. 죽은 사람은 그 라운드 동안 차례가 없다.</li>
       <li>차례는 테이블을 따라 돌고, 공포탄을 자기에게 쏘면 한 번 더. 아무나 골라 쏠 수 있다.</li>
       <li>아이템: 돋보기·맥주·담배·핸드쏘 + <b>인버터</b>(약실 탄 뒤집기)·<b>아드레날린</b>(남의 아이템을 빼앗아 즉시 사용, 아드레날린은 못 뺏음)·<b>대포폰</b>(남은 탄 3발 이상일 때 앞으로 나올 한 발 공개)·<b>재머</b>(지정한 상대의 다음 차례 스킵, 재장전 시 해제)·<b>리모컨</b>(턴 방향 반전). 수갑·상한 약은 없다.</li>
-      <li>오리지널 추가 아이템: <b>청진기</b>(마지막 탄 공개)·<b>분필</b>(다음 3발 중 실탄 수)·<b>흔들기</b>(남은 탄 재배열, 모두의 정보 삭제)·<b>철판 앞치마</b>(3인 이상, 첫 실탄 피해 -1)·<b>붕대</b>(다음 내 차례에 +1, 그 전에 맞으면 취소)·<b>진정제</b>(상대 다음 차례 아이템 금지)·<b>저주 인형</b>(내가 실탄을 맞으면 묶은 상대도 1 피해, 1 아래로는 안 내려감)·<b>피의 계약서</b>(체력 1을 바치고 아이템 2개)·<b>동전</b>(앞면이면 나만, 뒷면이면 모두가 약실을 본다).</li>
+      <li>오리지널 추가 아이템: <b>청진기</b>(마지막 탄 공개)·<b>분필</b>(다음 3발 중 실탄 수)·<b>흔들기</b>(남은 탄 재배열, 모두의 정보 삭제)·<b>철판 앞치마</b>(3인 이상, 첫 실탄 피해 -1)·<b>붕대</b>(다음 내 차례에 +1, 그 전에 맞으면 취소)·<b>진정제</b>(상대 다음 차례 아이템 금지)·<b>저주 인형</b>(내가 실탄을 맞으면 묶은 상대도 1 피해, 1 아래로는 안 내려감)·<b>피의 계약서</b>(체력 1을 바치고 아이템 2개).</li>
       <li>최종 승자는 라운드를 가장 많이 이긴 사람, 같으면 마지막 라운드 승자. 방장은 봇을 넣을 수 있고, 나가거나 45초 넘게 끊긴 사람은 봇이 대신 둔다.</li>
     </ul>
     <p>아이템은 라운드가 바뀌면 사라진다. 라운드 I·II에서 죽으면 제세동기로 깨어나 라운드 I부터 다시. 라운드 III의 죽음은 되돌릴 수 없다.</p>
@@ -696,8 +696,7 @@ const Sound = (() => {
     bandage:'<svg viewBox="0 0 24 24"><rect x="2.5" y="8.5" width="19" height="7" rx="3.5" transform="rotate(-35 12 12)"/><path d="M10 10l4 4M11.5 9l1 1M9 11.5l1 1M13 13.5l1 1M14.5 12l1 1"/></svg>',
     sedative:'<svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v4l-3 4v8a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-8l-3-4V3"/><path d="M7 14h10"/><path d="M10 17h4"/></svg>',
     voodoo:'<svg viewBox="0 0 24 24"><circle cx="12" cy="6" r="3"/><path d="M12 9v7M7 11h10M12 16l-3 5M12 16l3 5"/><path d="M15 3l4-1M17 8l4 1"/><path d="M10.5 5.5l3 1"/></svg>',
-    pact:'<svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 11h7M9 14h5"/><path d="M9 18c1-1.5 2 1 3-.5s2 .5 3-.5"/><circle cx="16.5" cy="17.5" r="1.3"/></svg>',
-    coin:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="11" r="3.2"/><path d="M10.6 11h.01M13.4 11h.01M10.5 14.5h3M11.2 14.5v1M12.8 14.5v1"/></svg>'
+    pact:'<svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 11h7M9 14h5"/><path d="M9 18c1-1.5 2 1 3-.5s2 .5 3-.5"/><circle cx="16.5" cy="17.5" r="1.3"/></svg>'
   };
 
   /* ---------- SVG 아트 ---------- */
@@ -1447,7 +1446,6 @@ const Sound = (() => {
     inject(){ Sound.noise({ dur:.08, type:'highpass', freq:6000, peak:.3, a:.002 }); Sound.noise({ t:.1, dur:.6, freq:500, freqEnd:200, q:2, peak:.12, a:.1 }); },
     voodoo(){ Sound.tone({ freq:880, freqEnd:420, dur:.9, type:'sawtooth', peak:.07, a:.05 }); Sound.tone({ t:.05, freq:932, freqEnd:440, dur:.9, type:'sawtooth', peak:.05, a:.05 }); Sound.noise({ dur:1, freq:300, q:1, peak:.1, a:.2 }); },
     pact(){ Sound.noise({ dur:.9, type:'lowpass', freq:900, freqEnd:200, peak:.3, a:.05 }); Sound.tone({ t:.2, freq:55, dur:1.2, peak:.25, a:.1 }); },
-    coin(){ Sound.tone({ freq:2600, dur:.25, type:'triangle', peak:.1 }); Sound.tone({ t:.05, freq:3900, dur:.2, type:'triangle', peak:.06 }); Sound.tone({ t:.75, freq:2400, dur:.15, type:'triangle', peak:.08 }); Sound.tone({ t:.85, freq:2500, dur:.1, type:'triangle', peak:.05 }); },
     ring(){ for (let k = 0; k < 2; k++) [0, .06, .12, .18].forEach(t => Sound.tone({ t:k * .5 + t, freq:1400 + (t * 10 % 2) * 200, dur:.05, type:'square', peak:.06 })); Sound.noise({ t:1, dur:1, freq:900, q:2, peak:.05, a:.2 }); },
     jam(){ Sound.noise({ dur:.6, freq:1800, freqEnd:400, q:8, peak:.25, a:.01 }); Sound.tone({ freq:220, dur:.5, type:'square', peak:.06 }); Sound.tone({ t:.1, freq:233, dur:.4, type:'square', peak:.05 }); },
     remote(){ Sound.tone({ freq:880, dur:.06, type:'square', peak:.08 }); Sound.tone({ t:.12, freq:660, dur:.06, type:'square', peak:.08 }); Sound.noise({ t:.2, dur:.8, freq:300, freqEnd:1200, q:1, peak:.15, a:.1 }); },
@@ -1982,11 +1980,6 @@ const Sound = (() => {
           if (mine){ renderItems('player', e.items, e.added.length); if (e.dropped) toast('슬롯이 가득 차 ' + e.dropped + '개를 받지 못했다.'); }
           else if (seats[actor]) seats[actor].tag.querySelector('.oit').innerHTML = e.items.map(x => '<i>' + ICONS[x] + '</i>').join('');
           await wait(1500);
-          break;
-        case 'coin':
-          SFX.coin(); say(nm + ' 동전을 튕긴다…'); await wait(900);
-          if (e.heads) { if (mine) await showBanner('앞면 — 약실: ' + (e.reveal === 'live' ? '실탄' : '공포탄'), '나만 안다.', 2000); else { say('앞면. ' + nm + '만 약실을 봤다.'); await wait(1200); } }
-          else await showBanner('뒷면 — 약실: ' + (e.reveal === 'live' ? '실탄' : '공포탄'), '모두에게 공개됐다.', 2000);
           break;
         case 'remote': {
           SFX.remote();

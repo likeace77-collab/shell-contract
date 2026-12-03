@@ -317,7 +317,7 @@ const MPEngine = (() => {
   const MAX_SLOTS = 8, ROUNDS = 3;
   const ITEM_IDS = ['magnifier','beer','cigarette','saw','inverter','adrenaline','phone','jammer','remote',
     // 오리지널 추가 아이템 (원작에 없음)
-    'stethoscope','chalk','shake','apron','bandage','sedative','voodoo','pact','coin'];
+    'stethoscope','chalk','shake','apron','bandage','sedative','voodoo','pact'];
   const PLUS_3P = ['apron']; // 3인 이상 판에서만 나오는 아이템
   const ITEMS = {
     magnifier: { name:'돋보기',   desc:'약실의 다음 한 발을 확인한다.' },
@@ -336,8 +336,7 @@ const MPEngine = (() => {
     bandage:   { name:'붕대',     desc:'다음 내 차례가 시작될 때 체력 +1. 그 전에 실탄을 맞으면 취소.' },
     sedative:  { name:'진정제',   desc:'고른 상대는 다음 차례에 아이템을 쓸 수 없다.' },
     voodoo:    { name:'저주 인형', desc:'이번 탄창에서 내가 실탄을 맞으면 고른 상대도 1 피해. (상대는 1 아래로 안 내려감)' },
-    pact:      { name:'피의 계약서', desc:'체력 1을 바치고 무작위 아이템 2개를 받는다. (체력 2 이상)' },
-    coin:      { name:'동전',     desc:'앞면: 약실의 탄을 나만 본다. 뒷면: 모두에게 공개된다.' }
+    pact:      { name:'피의 계약서', desc:'체력 1을 바치고 무작위 아이템 2개를 받는다. (체력 2 이상)' }
   };
   function rand(s){ s.rng = (s.rng + 0x6D2B79F5) | 0; let t = s.rng; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
   const randInt = (s, a, b) => a + Math.floor(rand(s) * (b - a + 1));
@@ -487,12 +486,6 @@ const MPEngine = (() => {
         for (let i = 0; i < 2; i++){ const it = pickItem(s); if (me.items.length < MAX_SLOTS){ me.items.push(it); added.push(it); } else dropped++; }
         ev.push({ ...base, hp:me.hp, added, dropped, items:[...me.items] }); return null;
       }
-      case 'coin': {
-        const heads = rand(s) < .5, t = s.shells[0];
-        if (heads){ know(s, actor, 0, t); ev.push({ ...base, heads:true, reveal:t, privateTo:actor }); }
-        else { for (const p of s.players) know(s, p.id, 0, t); ev.push({ ...base, heads:false, reveal:t }); }
-        return null;
-      }
     }
     return '알 수 없는 아이템.';
   }
@@ -604,7 +597,6 @@ const MPBot = {
     if (has('pact') && me.hp >= 3 && me.items.length <= 5) return use('pact');
     if (has('voodoo') && !me.voodoo) return use('voodoo', { target:target.id });
     if (has('sedative')){ const c = opps.filter(o => !o.sedated); if (c.length) return use('sedative', { target:c[Math.floor(rnd() * c.length)].id }); }
-    if (!known && has('coin')) return use('coin');
     if (!known && has('chalk') && rnd() < .5) return use('chalk');
     if (has('stethoscope') && n >= 3 && rnd() < .4) return use('stethoscope');
     if (!known && idx('magnifier') >= 0) return use('magnifier');
