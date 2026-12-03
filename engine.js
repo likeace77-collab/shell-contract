@@ -315,7 +315,10 @@ const DealerAI = {
  * ========================================================================== */
 const MPEngine = (() => {
   const MAX_SLOTS = 8, ROUNDS = 3;
-  const ITEM_IDS = ['magnifier','beer','cigarette','saw','inverter','adrenaline','phone','jammer','remote'];
+  const ITEM_IDS = ['magnifier','beer','cigarette','saw','inverter','adrenaline','phone','jammer','remote',
+    // 오리지널 추가 아이템 (원작에 없음)
+    'stethoscope','chalk','shake','apron','bandage','sedative','voodoo','pact','coin'];
+  const PLUS_3P = ['apron']; // 3인 이상 판에서만 나오는 아이템
   const ITEMS = {
     magnifier: { name:'돋보기',   desc:'약실의 다음 한 발을 확인한다.' },
     beer:      { name:'맥주',     desc:'다음 탄 1발을 배출하고 무엇이었는지 공개한다.' },
@@ -325,7 +328,16 @@ const MPEngine = (() => {
     adrenaline:{ name:'아드레날린', desc:'다른 사람의 아이템 하나를 빼앗아 즉시 쓴다. (아드레날린은 못 뺏음)' },
     phone:     { name:'대포폰',   desc:'앞으로 나올 탄 중 무작위 한 발의 순번과 종류를 알려준다. (남은 탄 3발 이상)' },
     jammer:    { name:'재머',     desc:'지정한 상대의 다음 차례를 건너뛰게 한다. (재장전 시 해제)' },
-    remote:    { name:'리모컨',   desc:'턴이 도는 방향을 반대로 바꾼다.' }
+    remote:    { name:'리모컨',   desc:'턴이 도는 방향을 반대로 바꾼다.' },
+    stethoscope:{ name:'청진기',  desc:'탄창의 맨 마지막 탄을 알려준다. (남은 탄 3발 이상)' },
+    chalk:     { name:'분필',     desc:'다음 3발 중 실탄이 몇 발인지 알려준다. 순서는 모른다.' },
+    shake:     { name:'흔들기',   desc:'남은 탄의 순서를 다시 섞는다. 모두가 알아낸 정보가 사라진다.' },
+    apron:     { name:'철판 앞치마', desc:'이번 탄창 동안 나를 맞히는 첫 실탄의 피해를 1 줄인다. (3인 이상)' },
+    bandage:   { name:'붕대',     desc:'다음 내 차례가 시작될 때 체력 +1. 그 전에 실탄을 맞으면 취소.' },
+    sedative:  { name:'진정제',   desc:'고른 상대는 다음 차례에 아이템을 쓸 수 없다.' },
+    voodoo:    { name:'저주 인형', desc:'이번 탄창에서 내가 실탄을 맞으면 고른 상대도 1 피해. (상대는 1 아래로 안 내려감)' },
+    pact:      { name:'피의 계약서', desc:'체력 1을 바치고 무작위 아이템 2개를 받는다. (체력 2 이상)' },
+    coin:      { name:'동전',     desc:'앞면: 약실의 탄을 나만 본다. 뒷면: 모두에게 공개된다.' }
   };
   function rand(s){ s.rng = (s.rng + 0x6D2B79F5) | 0; let t = s.rng; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
   const randInt = (s, a, b) => a + Math.floor(rand(s) * (b - a + 1));
@@ -334,7 +346,7 @@ const MPEngine = (() => {
 
   function createState({ seed, names = [], bots = [] } = {}){
     const sd = (seed == null ? (Date.now() ^ (Math.random() * 1e9)) : seed) >>> 0;
-    const players = names.slice(0, 4).map((n, i) => ({ id:'s' + i, name:String(n || ('P' + (i + 1))).slice(0, 10), bot:!!bots[i], hp:0, items:[], saw:false, jammed:false, alive:true, wins:0 }));
+    const players = names.slice(0, 4).map((n, i) => ({ id:'s' + i, name:String(n || ('P' + (i + 1))).slice(0, 10), bot:!!bots[i], hp:0, items:[], saw:false, jammed:false, alive:true, wins:0, apron:false, bandage:false, sedated:false, voodoo:null }));
     return { v:1, mode:'mp', seed:sd, rng:sd | 0, phase:'idle', round:0, rounds:ROUNDS, maxHp:0, dir:1, turn:null, shells:[], loadInfo:{ live:0, blank:0 }, loadNo:0, spent:[], knowledge:{}, players, lastWinner:null };
   }
   /** dir 방향으로 다음 살아 있는 좌석 */
@@ -348,24 +360,28 @@ const MPEngine = (() => {
   }
   function know(s, id, i, t){ const a = (s.knowledge[id] = (s.knowledge[id] || []).filter(k => k.i !== i)); a.push({ i, t }); }
 
+  function pickItem(s){
+    const pool = s.players.length >= 3 ? ITEM_IDS : ITEM_IDS.filter(x => !PLUS_3P.includes(x));
+    return pool[Math.floor(rand(s) * pool.length)];
+  }
   function newLoad(s, ev){
     const total = randInt(s, 2, 8);
     let live = Math.max(1, Math.min(total - 1, Math.round(total / 2 + (rand(s) - .5) * 2)));
     const shells = Array(live).fill('live').concat(Array(total - live).fill('blank'));
     for (let i = shells.length - 1; i > 0; i--){ const j = Math.floor(rand(s) * (i + 1)); [shells[i], shells[j]] = [shells[j], shells[i]]; }
     s.shells = shells; s.loadInfo = { live, blank:total - live }; s.spent = []; s.loadNo++; s.knowledge = {};
-    for (const p of s.players){ p.saw = false; p.jammed = false; } // 재머는 재장전 시 해제
+    for (const p of s.players){ p.saw = false; p.jammed = false; p.apron = false; p.voodoo = null; } // 재머·앞치마·저주 인형은 재장전 시 해제
     ev.push({ t:'load', live, blank:total - live, loadNo:s.loadNo });
     const n = randInt(s, 1, 4);
     for (const p of alive(s)){
       const added = []; let dropped = 0;
-      for (let i = 0; i < n; i++){ const it = ITEM_IDS[Math.floor(rand(s) * ITEM_IDS.length)]; if (p.items.length < MAX_SLOTS){ p.items.push(it); added.push(it); } else dropped++; }
+      for (let i = 0; i < n; i++){ const it = pickItem(s); if (p.items.length < MAX_SLOTS){ p.items.push(it); added.push(it); } else dropped++; }
       ev.push({ t:'items', who:p.id, added, dropped, items:[...p.items] });
     }
   }
   function startRound(s, ev, r){
     s.round = r; s.maxHp = randInt(s, 2, 6); s.phase = 'playing'; s.dir = 1;
-    for (const p of s.players){ p.hp = s.maxHp; p.items = []; p.alive = true; p.saw = false; p.jammed = false; }
+    for (const p of s.players){ Object.assign(p, { hp:s.maxHp, items:[], alive:true, saw:false, jammed:false, apron:false, bandage:false, sedated:false, voodoo:null }); }
     ev.push({ t:'roundStart', round:r, hp:s.maxHp });
     newLoad(s, ev);
     s.turn = s.players[(r - 1) % s.players.length].id; // 라운드마다 선공 좌석을 한 칸씩 돌림
@@ -386,6 +402,7 @@ const MPEngine = (() => {
   }
   /** 차례 넘기기: 재머에 걸린 사람은 한 번 건너뛴다 */
   function advance(s, ev, fromId, keep){
+    if (!keep){ const f = P(s, fromId); if (f) f.sedated = false; } // 진정제는 그 사람 차례가 끝나면 풀린다
     let next = keep ? fromId : nextAlive(s, fromId);
     let guard = 0;
     while (!keep && guard++ < 8){
@@ -394,7 +411,13 @@ const MPEngine = (() => {
       p.jammed = false; ev.push({ t:'skip', who:next }); next = nextAlive(s, next);
     }
     if (!s.shells.length) newLoad(s, ev);
-    s.turn = next; ev.push({ t:'turn', who:next, dir:s.dir });
+    s.turn = next;
+    const np = P(s, next);
+    if (!keep && np.bandage){ // 붕대: 다음 내 차례가 시작될 때 회복
+      np.bandage = false; const b = np.hp; np.hp = Math.min(s.maxHp, np.hp + 1);
+      ev.push({ t:'bandage', who:next, healed:np.hp - b, hp:np.hp });
+    }
+    ev.push({ t:'turn', who:next, dir:s.dir });
   }
 
   /** 아이템 효과(아드레날린으로 뺏은 아이템도 여기로). 성공 시 null, 실패 시 오류 문자열 */
@@ -430,6 +453,46 @@ const MPEngine = (() => {
         if (alive(s).length < 3) return '두 명만 남아서 방향을 바꿔도 소용없다.';
         s.dir *= -1; ev.push({ ...base, dir:s.dir }); return null;
       }
+      case 'stethoscope': {
+        if (s.shells.length < 3) return '남은 탄이 3발 미만이라 청진기로 들을 게 없다.';
+        const i = s.shells.length - 1; know(s, actor, i, s.shells[i]);
+        ev.push({ ...base, pos:i + 1, reveal:s.shells[i], privateTo:actor }); return null;
+      }
+      case 'chalk': {
+        const k = Math.min(3, s.shells.length), cnt = s.shells.slice(0, k).filter(x => x === 'live').length;
+        ev.push({ ...base, of:k, count:cnt, privateTo:actor }); return null;
+      }
+      case 'shake': {
+        if (s.shells.length < 2) return '한 발뿐이라 흔들어도 소용없다.';
+        for (let i = s.shells.length - 1; i > 0; i--){ const j = Math.floor(rand(s) * (i + 1)); [s.shells[i], s.shells[j]] = [s.shells[j], s.shells[i]]; }
+        s.knowledge = {}; ev.push(base); return null;
+      }
+      case 'apron': if (me.apron) return '이미 앞치마를 둘렀다.'; me.apron = true; ev.push(base); return null;
+      case 'bandage': if (me.bandage) return '이미 붕대를 감았다.'; me.bandage = true; ev.push(base); return null;
+      case 'sedative': {
+        const t = prm && P(s, prm.target);
+        if (!t || t.id === actor || !t.alive) return '진정제를 놓을 상대를 골라라.';
+        if (t.sedated) return '그 상대는 이미 진정제에 취해 있다.';
+        t.sedated = true; ev.push({ ...base, target:t.id }); return null;
+      }
+      case 'voodoo': {
+        if (me.voodoo) return '이미 저주 인형을 쥐고 있다.';
+        const t = prm && P(s, prm.target);
+        if (!t || t.id === actor || !t.alive) return '저주를 걸 상대를 골라라.';
+        me.voodoo = t.id; ev.push({ ...base, target:t.id }); return null;
+      }
+      case 'pact': {
+        if (me.hp < 2) return '체력이 2 이상이어야 계약할 수 있다.';
+        me.hp -= 1; const added = []; let dropped = 0;
+        for (let i = 0; i < 2; i++){ const it = pickItem(s); if (me.items.length < MAX_SLOTS){ me.items.push(it); added.push(it); } else dropped++; }
+        ev.push({ ...base, hp:me.hp, added, dropped, items:[...me.items] }); return null;
+      }
+      case 'coin': {
+        const heads = rand(s) < .5, t = s.shells[0];
+        if (heads){ know(s, actor, 0, t); ev.push({ ...base, heads:true, reveal:t, privateTo:actor }); }
+        else { for (const p of s.players) know(s, p.id, 0, t); ev.push({ ...base, heads:false, reveal:t }); }
+        return null;
+      }
     }
     return '알 수 없는 아이템.';
   }
@@ -454,10 +517,19 @@ const MPEngine = (() => {
         if (!tg || !tg.alive) return fail('살아 있는 대상을 골라라.');
         const shell = s.shells.shift(); s.spent.push(shell); shiftKnowledge(s);
         const sawed = me.saw; me.saw = false;
-        let damage = 0;
-        if (shell === 'live'){ damage = sawed ? 2 : 1; tg.hp = Math.max(0, tg.hp - damage); }
+        let damage = 0, apron = false, bandageLost = false;
+        if (shell === 'live'){
+          damage = sawed ? 2 : 1;
+          if (tg.apron){ tg.apron = false; apron = true; damage -= 1; }          // 철판 앞치마
+          tg.hp = Math.max(0, tg.hp - damage);
+          if (damage > 0 && tg.bandage){ tg.bandage = false; bandageLost = true; } // 붕대 취소
+        }
         const self = tg.id === me.id, extraTurn = self && shell === 'blank';
-        ev.push({ t:'shoot', actor:me.id, target:tg.id, self, shell, damage, sawed, hp:tg.hp, extraTurn, shellsLeft:s.shells.length });
+        ev.push({ t:'shoot', actor:me.id, target:tg.id, self, shell, damage, sawed, hp:tg.hp, extraTurn, apron, bandageLost, shellsLeft:s.shells.length });
+        if (damage > 0 && tg.voodoo){ // 저주 인형: 내가 맞으면 묶어 둔 상대도 1 피해 (1 아래로는 안 내려감)
+          const vic = P(s, tg.voodoo); tg.voodoo = null;
+          if (vic && vic.alive && vic.hp > 1){ vic.hp -= 1; ev.push({ t:'voodoo', from:tg.id, to:vic.id, hp:vic.hp }); }
+        }
         if (tg.hp <= 0){ tg.alive = false; tg.jammed = false; ev.push({ t:'death', who:tg.id }); }
         if (endCheck(s, ev)) break;
         advance(s, ev, me.id, extraTurn && me.alive);
@@ -467,6 +539,7 @@ const MPEngine = (() => {
         const e = turnCheck(); if (e) return fail(e);
         const me = P(s, a.actor), idx = a.index | 0, item = me.items[idx];
         if (!item) return fail('그 칸엔 아무것도 없다.');
+        if (me.sedated) return fail('진정제에 취해 이번 차례엔 아이템을 쓸 수 없다.');
         if (item === 'adrenaline'){
           const st = a.steal || {}, from = P(s, st.from);
           if (!from || from.id === me.id) return fail('아이템을 빼앗을 사람을 골라라.');
@@ -500,7 +573,7 @@ const MPEngine = (() => {
     };
   }
   function filterEvent(e, viewer){
-    if (e.privateTo && e.privateTo !== viewer){ const c = { ...e }; delete c.reveal; delete c.pos; return c; }
+    if (e.privateTo && e.privateTo !== viewer){ const c = { ...e }; delete c.reveal; delete c.pos; delete c.count; return c; }
     return e;
   }
   return { ITEMS, ITEM_IDS, MAX_SLOTS, createState, apply, viewFor, filterEvent, nextAlive };
@@ -520,7 +593,20 @@ const MPBot = {
     // 쏠 상대는 살아 있는 상대 중 무작위 1명 (체력 낮은 사람만 노리지 않는다)
     const target = opps[Math.floor(rnd() * opps.length)];
     const shoot = t => ({ type:'SHOOT', actor:me.id, target:t });
+    const has = k => !me.sedated && idx(k) >= 0;
+    if (me.sedated){ // 진정제: 아이템 없이 쏘기만
+      if (p === 0) return shoot(me.id);
+      return (p > .5 || (p === .5 && rnd() < .5)) ? shoot(target.id) : shoot(me.id);
+    }
     if (idx('cigarette') >= 0 && me.hp < v.maxHp) return use('cigarette');
+    if (has('bandage') && !me.bandage && me.hp < v.maxHp) return use('bandage');
+    if (has('apron') && !me.apron) return use('apron');
+    if (has('pact') && me.hp >= 3 && me.items.length <= 5) return use('pact');
+    if (has('voodoo') && !me.voodoo) return use('voodoo', { target:target.id });
+    if (has('sedative')){ const c = opps.filter(o => !o.sedated); if (c.length) return use('sedative', { target:c[Math.floor(rnd() * c.length)].id }); }
+    if (!known && has('coin')) return use('coin');
+    if (!known && has('chalk') && rnd() < .5) return use('chalk');
+    if (has('stethoscope') && n >= 3 && rnd() < .4) return use('stethoscope');
     if (!known && idx('magnifier') >= 0) return use('magnifier');
     if (known === 'blank' && idx('inverter') >= 0) return use('inverter');
     if (p === 0) return shoot(me.id);

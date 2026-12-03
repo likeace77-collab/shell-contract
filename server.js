@@ -191,6 +191,11 @@ io.on('connection', sock => {
     room.state = MPEngine.createState({ names:room.seats.map(s => s.name), bots:room.seats.map(s => s.bot) });
     sendLobby(room);
     applyAct(room, { type:'START_GAME' });
+    if (process.env.DEBUG_GIVE){ // 테스트 전용: 모두에게 지정한 아이템을 쥐여 준다
+      const give = process.env.DEBUG_GIVE.split(',');
+      room.state.players.forEach((p, k) => { p.items = give.slice(0, 8); });
+      room.seats.forEach((st, k) => { if (st.sid) io.to(st.sid).emit('sync', { view:MPEngine.viewFor(room.state, seatId(k)) }); });
+    }
   });
   sock.on('act', d => {
     const i = findI(); if (i < 0 || !my.room.state) return;
