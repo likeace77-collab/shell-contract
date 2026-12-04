@@ -296,6 +296,8 @@ button.slot:not(.filled){cursor:default}
 #banner{pointer-events:none;flex-direction:column;text-align:center;background:radial-gradient(ellipse at center,rgba(0,0,0,.78),transparent 70%)}
 #banner h2{font-family:"Special Elite",monospace;font-weight:400;font-size:clamp(40px,10vw,92px);margin:0;letter-spacing:.15em;color:#f2e4d0;
   text-shadow:0 0 30px rgba(220,20,30,.8),3px 0 0 rgba(255,0,40,.5),-3px 0 0 rgba(40,120,255,.35);animation:bannerIn 1.2s ease-out}
+#banner h2{word-break:keep-all}
+#banner h2.long{font-size:clamp(26px,7.5vw,60px);letter-spacing:.04em}
 #banner p{margin:6px 0 0;font-size:15px;color:#c9b6a0;max-width:520px}
 @keyframes bannerIn{0%{opacity:0;transform:scale(1.4);filter:blur(10px)}30%{opacity:1}40%{opacity:.3}50%{opacity:1}}
 #title,#endScreen,#modal,#netLost{z-index:80;background:radial-gradient(ellipse at 50% 35%,rgba(60,5,8,.88),rgba(0,0,0,.97) 70%)}
@@ -549,6 +551,12 @@ kbd{border:1px solid #555;border-radius:3px;padding:0 4px;font-size:12px;backgro
       <li><b>핸드쏘</b> — 이번 발사의 실탄 피해 2배. 이미 잘린 상태면 사용 불가, 발사하면 원래대로.</li>
       <li><b>수갑</b> — 상대의 다음 턴 1회를 건너뛴다. 묶여 있거나 막 풀린 상대에겐 사용 불가.</li>
       <li><b>담배</b> — 체력 +1 (최대치까지).</li>
+    </ul>
+    <h4>오리지널 추가 아이템 (혼자 하기에도 나옴)</h4>
+    <ul>
+      <li><b>청진기</b> — 탄창의 마지막 탄을 본다 (남은 탄 3발 이상). <b>분필</b> — 다음 3발 중 실탄 수. <b>흔들기</b> — 남은 탄을 다시 섞어 알아낸 정보를 지운다.</li>
+      <li><b>붕대</b> — 다음 내 차례에 체력 +1, 그 전에 실탄을 맞으면 취소 (전선이 끊겨도 듣는다). <b>진정제</b> — 상대는 다음 차례에 아이템을 못 쓴다.</li>
+      <li><b>저주 인형</b> — 이번 탄창에서 내가 실탄을 맞으면 상대도 1 피해 (1 아래로는 안 내려감). <b>피의 계약서</b> — 체력 1을 바치고 아이템 2개 (체력 2 이상).</li>
     </ul>
     <h4>라운드</h4>
     <table>
@@ -919,6 +927,7 @@ const Sound = (() => {
   function renderStatus(who, p, cut){
     const t = [];
     if (p.cuffed) t.push('수갑 — 다음 턴 스킵'); if (p.cuffBroken) t.push('수갑 풀림');
+    if (p.sedated) t.push('진정제 — 아이템 불가'); if (p.bandage) t.push('붕대'); if (p.voodoo) t.push('저주 인형');
     if (p.saw) t.push('총열 절단 ×2'); if (cut) t.push('전선 절단 — 회복 불가');
     $('#st-' + who).innerHTML = t.map(x => '<span>' + x + '</span>').join('');
     if (who === 'dealer'){ hL.classList.toggle('cuffed', !!p.cuffed); hR.classList.toggle('cuffed', !!p.cuffed); }
@@ -1272,6 +1281,48 @@ const Sound = (() => {
     }
     renderStatus(e.target, { cuffed:true }, false);
   }
+  /** 오리지널 추가 아이템 (혼자 하기) */
+  async function itemExtra(e){
+    const mine = e.actor === 'player', who = mine ? '당신' : '딜러', wg = mine ? '당신이' : '딜러가';
+    switch (e.item){
+      case 'stethoscope':
+        SFX.heartLow(); say(wg + ' 청진기를 총에 대고 귀를 기울인다…');
+        if (mine) await showBanner(e.pos + '번째(마지막) 탄 — ' + (e.reveal === 'live' ? '실탄' : '공포탄'), '금속 너머로 들리는 소리. (약실 = 1번째)', 2200);
+        else await wait(1600);
+        break;
+      case 'chalk':
+        SFX.chalk(); say(wg + ' 분필로 테이블에 무언가를 긁는다.');
+        if (mine) await showBanner('다음 ' + e.of + '발 중 실탄 ' + e.count + '발', '순서는 모른다.', 2200);
+        else { dealer.classList.add('grinning'); await wait(1400); dealer.classList.remove('grinning'); }
+        break;
+      case 'shake':
+        SFX.shake(); say(wg + ' 총을 거칠게 흔든다 — 탄의 순서가 뒤섞였다. 알아낸 정보가 사라진다.');
+        await A(tGun, [0, 1, 2, 3, 4, 5, 6].map(k => ({ transform:`translate(calc(-50% + ${k % 2 ? 6 : -6}px), -50%) rotate(${k % 2 ? 4 : -4}deg)` })).concat([{ transform:'translate(-50%,-50%)' }]), 1100, 'linear');
+        tGun.style.transform = '';
+        break;
+      case 'bandage':
+        SFX.chalk(); say(wg + ' 붕대를 감는다. 다음 차례에 체력 +1.');
+        renderStatus(e.actor, { ...LV().players[e.actor], bandage:true }, LV().wiresCut[e.actor]);
+        await wait(1300);
+        break;
+      case 'sedative':
+        SFX.inject();
+        say(mine ? '딜러의 목에 진정제를 꽂는다 — 다음 차례에 아이템을 못 쓴다.' : '딜러가 당신에게 진정제를 꽂는다 — 다음 차례에 아이템을 못 쓴다.');
+        if (!mine){ fxFlash('rgba(160,200,255,.3)'); $('#app').classList.add('sedate'); setTimeout(() => $('#app').classList.remove('sedate'), 1800); }
+        await wait(1500);
+        break;
+      case 'voodoo':
+        SFX.voodoo(); say(wg + ' 저주 인형에 ' + (mine ? '딜러' : '당신') + '의 이름을 새긴다. ' + who + '이(가) 맞으면 상대도 다친다.');
+        await wait(1600);
+        break;
+      case 'pact':
+        SFX.pact(); fxFlash('rgba(150,0,0,.35)'); say(wg + ' 피로 계약서에 서명한다. 체력 -1, 아이템 2개.');
+        renderHp(e.actor, e.hp, LV().maxHp, 'lose'); renderItems(e.actor, e.items, e.added.length);
+        if (mine && e.dropped) toast('슬롯이 가득 차 ' + e.dropped + '개를 받지 못했다.');
+        await wait(1500);
+        break;
+    }
+  }
   async function itemCig(e){
     const mine = e.actor === 'player';
     const cig = mine ? $('#pCig') : $('#dCig');
@@ -1346,6 +1397,7 @@ const Sound = (() => {
         else await shotDealer(e);
         setSawed(false);
         renderStatus(e.actor, { ...LV().players[e.actor], saw:false }, false);
+        if (e.bandageLost){ say((e.target === 'player' ? '당신' : '딜러') + '의 붕대가 피에 젖었다 — 회복 취소.'); await wait(1000); }
         await wait(200);
         break;
       }
@@ -1356,7 +1408,22 @@ const Sound = (() => {
         else if (e.item === 'saw') await itemSaw(e);
         else if (e.item === 'cuffs') await itemCuffs(e);
         else if (e.item === 'cigarette') await itemCig(e);
+        else await itemExtra(e);
         await wait(250);
+        break;
+      }
+      case 'bandage': {
+        if (e.healed){ SFX.chalk(); renderHp(e.who, e.hp, LV().maxHp, 'gain'); }
+        say((e.who === 'player' ? '감아 둔 붕대' : '딜러의 붕대') + ' — 체력 ' + (e.healed ? '+1.' : '은 이미 가득하다.'));
+        await wait(1100);
+        break;
+      }
+      case 'voodoo': {
+        SFX.voodoo(); fxFlash('rgba(120,0,160,.45)');
+        renderHp(e.to, e.hp, LV().maxHp, 'lose');
+        if (e.to === 'dealer') silent(dealerKnock());
+        say('저주 인형이 비명을 지른다 — ' + (e.to === 'player' ? '당신' : '딜러') + ' 체력 -1.');
+        await wait(1500);
         break;
       }
       case 'skip': {
@@ -1428,7 +1495,7 @@ const Sound = (() => {
     }
   }
   async function showBanner(title, sub, ms){
-    const b = $('#banner'); b.querySelector('h2').textContent = title; b.querySelector('p').textContent = sub || '';
+    const b = $('#banner'); b.querySelector('h2').textContent = title; b.querySelector('h2').classList.toggle('long', title.length > 9); b.querySelector('p').textContent = sub || '';
     b.classList.add('show'); await wait(ms); b.classList.remove('show');
   }
   function showEnd(kind, title, text, btn, onClick){
